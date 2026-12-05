@@ -9,6 +9,7 @@ const html = read("index.html");
 const view = read("js", "backup-view.js");
 const app = read("js", "app.js");
 const css = read("css", "backup.css");
+const seasonView = read("js", "season-view.js");
 
 test("loads backup services before the application and exposes Data Safety", () => {
     assert.ok(html.indexOf("js/image-storage.js") < html.indexOf("js/backup.js"));
@@ -48,4 +49,18 @@ test("protects Data Safety and Recovery layouts at phone, tablet and desktop wid
     assert.match(css, /@media \(max-width: 32rem\)/);
     assert.match(css, /\.recovery-mode/);
     assert.match(css, /\.site-shell\[hidden\]/);
+});
+
+test("keeps all classification criteria controls inside each responsive category card", () => {
+    const visualCss = read("css", "tinta-volt.css");
+    assert.match(visualCss, /\.classification-criteria-row\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+    assert.match(visualCss, /\.classification-criteria-row\s*>\s*strong,\s*\.classification-rubric\s*\{\s*grid-column:\s*1\s*\/\s*-1;/);
+    assert.match(visualCss, /\.classification-criteria-row\s+label\s*\{[^}]*min-width:\s*0/);
+});
+
+test("explains why season criteria are unavailable after the season closes", () => {
+    assert.match(html, /id="classification-criteria-status"[^>]*role="status" hidden/);
+    assert.match(seasonView, /const canEditCriteria = canWrite\(\) && Boolean\(current\)/);
+    assert.match(seasonView, /weeks\.disabled = !canEditCriteria/);
+    assert.match(seasonView, /classificationCriteriaStatus\.textContent = current \? "" : "Abre una temporada/);
 });

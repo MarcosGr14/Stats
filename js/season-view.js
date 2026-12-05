@@ -76,6 +76,7 @@
             classificationSummary: byId("classification-review-summary"),
             classificationCriteriaForm: byId("classification-criteria-form"),
             classificationCriteriaFields: byId("classification-criteria-fields"),
+            classificationCriteriaStatus: byId("classification-criteria-status"),
             weeklyTiebreakForm: byId("weekly-tiebreak-form"),
             dialog: byId("season-breakdown-dialog"),
             breakdownContent: byId("season-breakdown-content")
@@ -391,6 +392,7 @@
         function renderClassificationCriteria() {
             const state = getState();
             const current = classifications.currentSeason(state);
+            const canEditCriteria = canWrite() && Boolean(current);
             elements.weeklyTiebreakForm.elements.priority.value = state.settings.weeklyTieBreakPriority || "voters";
             elements.weeklyTiebreakForm.elements.priority.disabled = !canWrite();
             elements.weeklyTiebreakForm.querySelector("button[type=submit]").disabled = !canWrite();
@@ -403,20 +405,22 @@
                 const weeksLabel = element("label", "", "Semanas completas");
                 const weeks = element("input"); weeks.type = "number"; weeks.min = "1"; weeks.max = "52"; weeks.step = "1";
                 weeks.name = `${id}-weeks`; weeks.value = criteria.minimumWeeks; weeks.required = true;
-                weeks.disabled = !canWrite(); weeksLabel.append(weeks);
+                weeks.disabled = !canEditCriteria; weeksLabel.append(weeks);
                 const pointsLabel = element("label", "", "Promedio mínimo / 6");
                 const points = element("input"); points.type = "number"; points.min = "0"; points.max = "6"; points.step = "0.1";
                 points.name = `${id}-points`; points.value = criteria.minimumAveragePoints; points.required = true;
-                points.disabled = !canWrite(); pointsLabel.append(points);
+                points.disabled = !canEditCriteria; pointsLabel.append(points);
                 const evidenceLabel = element("label", "", "Tipos de evidencia distintos");
                 const evidence = element("input"); evidence.type = "number"; evidence.min = "1";
                 evidence.max = String(constants.EVIDENCE_TYPES.length); evidence.step = "1";
                 evidence.name = `${id}-evidence`; evidence.value = criteria.minimumEvidenceTypes; evidence.required = true;
-                evidence.disabled = !canWrite(); evidenceLabel.append(evidence);
+                evidence.disabled = !canEditCriteria; evidenceLabel.append(evidence);
                 row.append(weeksLabel, pointsLabel, evidenceLabel); fields.append(row);
             });
             elements.classificationCriteriaFields.replaceChildren(fields);
-            elements.classificationCriteriaForm.querySelector("button[type=submit]").disabled = !canWrite() || !current;
+            elements.classificationCriteriaStatus.hidden = Boolean(current);
+            elements.classificationCriteriaStatus.textContent = current ? "" : "Abre una temporada para ajustar sus criterios de clasificación.";
+            elements.classificationCriteriaForm.querySelector("button[type=submit]").disabled = !canEditCriteria;
         }
 
         function breakdownMetric(label, value, weight, contribution) {

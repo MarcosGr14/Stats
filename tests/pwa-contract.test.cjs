@@ -31,4 +31,8 @@ test("caches the offline app shell without intercepting app data requests", () =
     assert.match(worker, /request\.mode === "navigate"/);
     assert.match(worker, /\(\?:css\|js\|png\|svg\|webp\|ico\|webmanifest\)/);
     assert.doesNotMatch(worker, /indexedDB|localStorage|fetch\(.*api/i);
+    const appVersion = read("js", "constants.js").match(/APP_VERSION:\s*"([^"]+)"/)?.[1];
+    assert.ok(appVersion);
+    assert.match(read("index.html"), new RegExp(`\\?v=${appVersion.replaceAll(".", "\\.")}`));
+    assert.match(worker, new RegExp(`CACHE_NAME = "stats-shell-${appVersion.replaceAll(".", "\\.")}"`));
 });
