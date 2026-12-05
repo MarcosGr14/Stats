@@ -35,10 +35,26 @@
             .filter(Number.isInteger);
         return (used.length ? Math.max(...used) : 0) + 1;
     }
-    function createOpenSeason(number, weekIds, timestamp) {
+    function seasonYearFromWeeks(state, weekIds) {
+        const years = state.weeks.filter((week) => weekIds.includes(week.id))
+            .map((week) => Number(week.startDate.slice(0, 4))).filter(Number.isInteger);
+        return years.length ? Math.max(...years) : null;
+    }
+    function fallbackSeasonYear(timestamp) {
+        const date = new Date(timestamp);
+        const year = date.getUTCFullYear();
+        return date.getUTCMonth() >= 10 ? year + 1 : year;
+    }
+    function seasonYear(state, record, timestamp) {
+        const labelYear = String(record?.label || "").match(/\b(20\d{2})\b/);
+        if (labelYear) return Number(labelYear[1]);
+        const weekYear = seasonYearFromWeeks(state, record?.weekIds || []);
+        return weekYear || fallbackSeasonYear(timestamp);
+    }
+    function createOpenSeason(number, weekIds, timestamp, year = fallbackSeasonYear(timestamp)) {
         return data.createSeason({
             id: `season-${number}`,
-            label: `TEMPORADA ${number}`,
+            label: `TEMPORADA ${year}`,
             status: "OPEN",
             weekIds,
             startWeekId: weekIds[0] || null
@@ -61,8 +77,19 @@
         if (!current) {
             const assigned = new Set(nextState.seasons.flatMap((item) => item.weekIds || []));
             const unassigned = sortedWeekIds(nextState, nextState.weeks.map((week) => week.id).filter((weekId) => !assigned.has(weekId)));
-            current = createOpenSeason(nextSeasonNumber(nextState.seasons), unassigned, timestamp);
+            const previous = [...nextState.seasons].filter((item) => item.status === "CLOSED")
+                .sort((left, right) => String(right.closedAt).localeCompare(String(left.closedAt)))[0];
+            const year = unassigned.length ? seasonYearFromWeeks(nextState, unassigned)
+                : previous ? seasonYear(nextState, previous, timestamp) + 1 : fallbackSeasonYear(timestamp);
+            current = createOpenSeason(nextSeasonNumber(nextState.seasons), unassigned, timestamp, year);
             nextState.seasons.push(current);
+            changed = true;
+        }
+        const currentYear = seasonYear(nextState, current, timestamp);
+        const currentLabel = `TEMPORADA ${currentYear}`;
+        if (current.label !== currentLabel) {
+            current.label = currentLabel;
+            current.updatedAt = timestamp;
             changed = true;
         }
         const defaultCriteria = Object.fromEntries(constants.CATEGORIES.map(({ id }) => (
@@ -118,6 +145,10 @@
         const seasonId = state.settings.currentSeasonId;
         return state.seasons.find((item) => item.id === seasonId && item.status === "OPEN")
             || state.seasons.find((item) => item.status === "OPEN") || null;
+    }
+    function nextSeasonLabel(state, timestamp = new Date().toISOString()) {
+        const current = currentSeason(state);
+        return `TEMPORADA ${seasonYear(state, current, timestamp) + 1}`;
     }
 
     function assignWeekToCurrentSeason(state, weekId, timestamp = new Date().toISOString()) {
@@ -305,7 +336,8 @@
             participant.updatedAt = timestamp;
         });
         const nextNumber = nextSeasonNumber(nextState.seasons);
-        const opened = createOpenSeason(nextNumber, [], timestamp);
+        const nextYear = seasonYear(nextState, closing, timestamp) + 1;
+        const opened = createOpenSeason(nextNumber, [], timestamp, nextYear);
         nextState.seasons.push(opened);
         nextState.settings.currentSeasonId = opened.id;
         assertState(nextState);
@@ -316,6 +348,7 @@
         SeasonError,
         ensureCurrentSeason,
         currentSeason,
+        nextSeasonLabel,
         assignWeekToCurrentSeason,
         periodOptionsForCurrent,
         deriveHighlights,

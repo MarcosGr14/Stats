@@ -66,6 +66,8 @@
 }
 
 .spotlight-week-control { min-width: 13rem; }
+.spotlight-week-controls { display: flex; gap: var(--space-3); align-items: end; }
+.spotlight-week-controls .select-control { min-width: 11rem; }
 
 .spotlight-empty,
 .spotlight-result-empty {
@@ -89,6 +91,7 @@
 }
 
 .spotlight-category-tabs {
+    flex: 1 1 0;
     min-width: 0;
     display: flex;
     gap: var(--space-2);
@@ -112,6 +115,7 @@
     text-transform: uppercase;
     white-space: nowrap;
 }
+.spotlight-category-tabs button { flex: 1 1 0; justify-content: center; }
 
 .spotlight-category-tabs button[aria-selected="true"] {
     border-color: var(--spotlight-accent);
@@ -308,6 +312,7 @@
 }
 
 @media (max-width: 70rem) {
+    .spotlight-category-tabs button { flex: 0 0 auto; }
     .spotlight-podium { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .spotlight-card[data-rank="1"] { grid-column: 1 / -1; min-height: auto; }
     .spotlight-recap-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -320,6 +325,8 @@
     .spotlight-selector,
     .spotlight-hero { align-items: stretch; flex-direction: column; }
     .spotlight-week-control { width: 100%; min-width: 0; }
+    .spotlight-week-controls { width: 100%; flex-direction: column; }
+    .spotlight-week-controls .select-control { width: 100%; min-width: 0; }
     .spotlight-category-tabs { width: 100%; }
     .spotlight-gender-switch { width: 100%; }
     .spotlight-podium,

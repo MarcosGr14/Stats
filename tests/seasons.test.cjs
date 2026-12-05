@@ -60,6 +60,7 @@ test("adds one current season without changing existing records", () => {
     assert.equal(result.season.status, "OPEN");
     assert.deepEqual(result.season.weekIds, ["2026-W32", "2026-W33", "2026-W34", "2026-W35", "2026-W36"]);
     assert.equal(result.state.settings.currentSeasonId, "season-1");
+    assert.equal(result.season.label, "TEMPORADA 2026");
     assert.equal(JSON.stringify({
         participants: result.state.participants,
         groups: result.state.groups,
@@ -68,6 +69,20 @@ test("adds one current season without changing existing records", () => {
         weeks: result.state.weeks,
         votes: result.state.weeklyVotes
     }), preserved);
+    assert.equal(data.validateState(result.state).valid, true);
+});
+
+test("opens an empty 2027 season during the year-end transition", () => {
+    const state = data.createEmptyState("2026-12-05T12:00:00.000Z");
+    let result = seasons.ensureCurrentSeason(state, "2026-12-05T12:00:00.000Z");
+    assert.equal(result.season.label, "TEMPORADA 2027");
+    assert.deepEqual(result.season.weekIds, []);
+    const descriptor = weekly.isoWeekForDate("2026-11-30T12:00:00.000Z");
+    result.state.weeks.push(data.createWeek({ ...descriptor, status: "OPEN" }, "2026-12-05T12:00:00.000Z"));
+    result.state.settings.activeWeekId = descriptor.id;
+    result.state = seasons.assignWeekToCurrentSeason(result.state, descriptor.id, "2026-12-05T12:00:00.000Z");
+    assert.equal(seasons.currentSeason(result.state).label, "TEMPORADA 2027");
+    assert.equal(seasons.nextSeasonLabel(result.state), "TEMPORADA 2028");
     assert.equal(data.validateState(result.state).valid, true);
 });
 
@@ -120,6 +135,8 @@ test("closes a season with frozen winners and starts the next one", () => {
     assert.deepEqual(result.state.participants.map((participant) => participant.categoryIds), [[], []]);
     assert.deepEqual(result.state.weeks[0].participantCategoryIds["female-one"], ["vocal"]);
     assert.equal(result.state.settings.currentSeasonId, "season-2");
+    assert.equal(result.closedSeason.label, "TEMPORADA 2026");
+    assert.equal(result.currentSeason.label, "TEMPORADA 2027");
     assert.equal(JSON.stringify({
         weeks: weekData(result.state.weeks),
         votes: result.state.weeklyVotes,

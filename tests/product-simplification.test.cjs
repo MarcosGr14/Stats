@@ -32,7 +32,7 @@ test("separates weekly, classification and season results under three tabs", () 
 
 test("provides explicit season closure and a frozen Hall of Fame", () => {
     assert.match(html, /id="open-close-season"[^>]*>Cerrar temporada/);
-    assert.match(html, /El ranking completo quedará guardado en el Hall of Fame y la nueva temporada comenzará sin categorías asignadas\./);
+    assert.match(html, /El ranking completo se guardará en el Hall of Fame\. La próxima temporada empezará vacía, sin semanas ni categorías clasificadas\./);
     assert.match(html, /id="hall-of-fame"/);
     assert.match(productView, /seasons\.closeCurrentSeason/);
     assert.match(productView, /resultsSnapshot\.grandWinners/);

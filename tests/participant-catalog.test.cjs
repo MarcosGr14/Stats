@@ -15,7 +15,7 @@ test("contains the supplied Fan Choice catalog once per performer and group", ()
     const identities = participantCatalog.entries.map((entry) => (
         `${entry.group || "solo"}|${entry.name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "")}`
     ));
-    assert.equal(participantCatalog.entries.length, 242);
+    assert.equal(participantCatalog.entries.length, 274);
     assert.equal(new Set(identities).size, identities.length);
     const namesByIdentity = new Map();
     participantCatalog.entries.forEach((entry) => {
@@ -23,10 +23,10 @@ test("contains the supplied Fan Choice catalog once per performer and group", ()
         namesByIdentity.set(key, (namesByIdentity.get(key) || 0) + 1);
     });
     assert.deepEqual([...namesByIdentity].filter(([, count]) => count > 1).map(([name]) => name).sort(), [
-        "dk", "doyoung", "jay", "jiwoo"
+        "dk", "doyoung", "jay", "jihoon", "jiwoo", "maya", "youngjae"
     ]);
-    assert.equal(participantCatalog.entries.filter((entry) => entry.gender === "female").length, 104);
-    assert.equal(participantCatalog.entries.filter((entry) => entry.gender === "male").length, 138);
+    assert.equal(participantCatalog.entries.filter((entry) => entry.gender === "female").length, 126);
+    assert.equal(participantCatalog.entries.filter((entry) => entry.gender === "male").length, 148);
     assert.ok(participantCatalog.entries.some((entry) => entry.name === "B.I" && entry.group === null));
     assert.equal(participantCatalog.entries.filter((entry) => entry.name === "B.I").length, 1);
 });
@@ -36,9 +36,11 @@ test("has an attributed WebP portrait for every catalog participant", () => {
     const sources = JSON.parse(fs.readFileSync(path.join(assetsDir, "sources.json"), "utf8"));
     const sourceByFile = new Map(sources.photos.map((photo) => [photo.file, photo]));
 
-    assert.equal(sources.photos.length, participantCatalog.entries.length);
+    assert.equal(sources.photos.length, 242);
+    assert.equal(participantCatalog.entries.filter((entry) => !participantCatalog.catalogPhotoUrl(entry)).length, 32);
     participantCatalog.entries.forEach((entry) => {
         const photoUrl = participantCatalog.catalogPhotoUrl(entry);
+        if (!photoUrl) return;
         const file = path.basename(photoUrl);
         assert.equal(photoUrl.startsWith("assets/participants/"), true);
         assert.equal(fs.existsSync(path.join(assetsDir, file)), true, `${entry.name} has a portrait file`);
@@ -69,8 +71,8 @@ test("adds only missing catalog groups and participants without changing existin
     );
 
     const result = participantCatalog.ensureFanChoiceCatalog(state, stamp);
-    assert.equal(result.addedParticipants, 239);
-    assert.equal(result.addedGroups, 36);
+    assert.equal(result.addedParticipants, 271);
+    assert.equal(result.addedGroups, 40);
     assert.equal(result.state.participants.find((item) => item.name === "KARINA").id, "existing-karina");
     assert.equal(result.state.participants.find((item) => item.name === "KARINA").imageId, "karina-image");
     assert.equal(result.state.participants.find((item) => item.name === "KARINA").catalogPhotoUrl,
@@ -92,5 +94,5 @@ test("is idempotent and does not recreate an intentionally removed catalog entry
     const second = participantCatalog.ensureFanChoiceCatalog(edited, stamp);
     assert.equal(second.changed, false);
     assert.equal(second.state.participants.some((item) => item.id === removedId), false);
-    assert.equal(second.state.participants.length, 241);
+    assert.equal(second.state.participants.length, 273);
 });

@@ -129,6 +129,26 @@ test("limits the time range after applying the official/live week scope", () => 
     }).scope.weekIds, ["2026-W34", "2026-W35", "2026-W36", "2026-W37"]);
 });
 
+test("filters statistics to one season without losing the all-time view", () => {
+    const state = fixtureState();
+    state.seasons = [
+        { id: "season-2026", label: "TEMPORADA 2026", status: "CLOSED", weekIds: weekIds.slice(0, 3) },
+        { id: "season-2027", label: "TEMPORADA 2027", status: "OPEN", weekIds: weekIds.slice(3) }
+    ];
+    const previous = analyticsView.createDashboardModel(state, {
+        seasonId: "season-2026", range: "all", categoryId: "vocal", gender: "female", groupId: "all", includeOpen: true
+    });
+    const current = analyticsView.createDashboardModel(state, {
+        seasonId: "season-2027", range: "all", categoryId: "vocal", gender: "female", groupId: "all", includeOpen: true
+    });
+    const allTime = analyticsView.createDashboardModel(state, {
+        seasonId: "all-time", range: "all", categoryId: "vocal", gender: "female", groupId: "all", includeOpen: true
+    });
+    assert.deepEqual(previous.scope.weekIds, weekIds.slice(0, 3));
+    assert.deepEqual(current.scope.weekIds, weekIds.slice(3));
+    assert.deepEqual(allTime.scope.weekIds, weekIds);
+});
+
 test("does not mutate participants, votes, tags or assignments while deriving the dashboard", () => {
     const state = fixtureState();
     const before = JSON.stringify(state);

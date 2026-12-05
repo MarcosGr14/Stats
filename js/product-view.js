@@ -35,6 +35,7 @@
             seasonHighlights: byId("season-context-highlights"),
             openCloseSeason: byId("open-close-season"),
             closeSeasonDialog: byId("close-season-dialog"),
+            closeSeasonDialogMessage: byId("close-season-dialog-message"),
             cancelCloseSeason: byId("cancel-close-season"),
             confirmCloseSeason: byId("confirm-close-season"),
             hall: byId("hall-of-fame"),
@@ -67,8 +68,11 @@
             const state = getState();
             const current = seasons.currentSeason(state);
             elements.seasonLabel.textContent = current?.label || "TEMPORADA";
+            elements.openCloseSeason.textContent = current
+                ? `Archivar ${current.label} y empezar ${seasons.nextSeasonLabel(state)}`
+                : "Cerrar temporada";
             elements.seasonPeriod.textContent = weekPeriod(current);
-            elements.openCloseSeason.disabled = !canWrite();
+            elements.openCloseSeason.disabled = !canWrite() || !current || current.weekIds.length === 0;
             const highlights = current
                 ? seasons.deriveHighlights(state, current.weekIds, false)
                     .filter((item) => ["wins", "top-three", "standouts", "praised"].includes(item.id))
@@ -213,6 +217,15 @@
         }
 
         function openCloseSeasonDialog() {
+            const current = seasons.currentSeason(getState());
+            const openWeek = getState().weeks.find((week) => week.status === "OPEN");
+            elements.confirmCloseSeason.disabled = Boolean(openWeek);
+            elements.confirmCloseSeason.textContent = openWeek ? "Primero cierra la semana" : "Guardar y empezar la siguiente";
+            elements.closeSeasonDialogMessage.textContent = openWeek
+                ? `La semana ${openWeek.label} sigue abierta. Ciérrenla primero para guardar completos sus resultados y luego archivar la temporada.`
+                : current
+                    ? `Se guardará el ranking de ${current.label} en el Hall of Fame. Después empezará ${seasons.nextSeasonLabel(getState())} sin semanas ni categorías clasificadas; el historial anterior seguirá disponible.`
+                : "Se guardará el ranking en el Hall of Fame y se abrirá la temporada siguiente sin categorías clasificadas.";
             elements.closeSeasonDialog.showModal();
             elements.cancelCloseSeason.focus();
         }

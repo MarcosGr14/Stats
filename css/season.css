@@ -26,6 +26,22 @@
     color: var(--color-soft);
 }
 
+.classification-process {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    margin: 0 0 0.75rem;
+    padding: 0;
+    border-block: 1px solid var(--color-border);
+    list-style: none;
+}
+.classification-process li { display: grid; gap: 0.35rem; padding: 1rem 1.2rem; }
+.classification-process li + li { border-left: 1px solid var(--color-border); }
+.classification-process strong { font-size: 0.8rem; }
+.classification-process span,
+.classification-season-note { color: var(--color-muted); font-size: 0.78rem; line-height: 1.5; }
+.classification-season-note { margin: 0 0 1.5rem; }
+
 .season-mode-card {
     min-width: 15rem;
     display: grid;
@@ -491,6 +507,9 @@
 }
 
 @media (max-width: 44rem) {
+    .classification-process { grid-template-columns: 1fr; }
+    .classification-process li { padding-inline: 0; }
+    .classification-process li + li { border-left: 0; border-top: 1px solid var(--color-border); }
     .season-winners-grid, .season-podium, .season-grand-breakdown { grid-template-columns: 1fr; }
     .season-category-tabs { margin-inline: -0.45rem; padding-inline: 0.45rem; }
     .season-table-wrap { overflow: visible; border: 0; background: transparent; }

@@ -20,10 +20,13 @@
 
     const { element, categoryLabel, genderLabel, ratingLabel, decimal } = ui;
 
-    function createQuery(filters = {}) {
+    function createQuery(filters = {}, state = null) {
         const range = Object.prototype.hasOwnProperty.call(RANGE_WEEKS, filters.range) ? filters.range : "all";
+        const seasonId = filters.seasonId || "all-time";
+        const season = seasonId === "all-time" ? null : state?.seasons?.find((item) => item.id === seasonId);
         return {
             lastNWeeks: RANGE_WEEKS[range] || undefined,
+            ...(seasonId !== "all-time" ? { weekIds: [...(season?.weekIds || [])], seasonId } : {}),
             categoryId: filters.categoryId && filters.categoryId !== "all" ? filters.categoryId : undefined,
             gender: filters.gender && filters.gender !== "all" ? filters.gender : undefined,
             groupId: filters.groupId && filters.groupId !== "all" ? filters.groupId : undefined,
@@ -32,7 +35,7 @@
     }
 
     function createDashboardModel(state, filters = {}) {
-        const query = createQuery(filters);
+        const query = createQuery(filters, state);
         const participantMetrics = analytics.deriveParticipantCategoryMetrics(state, query);
         const activity = analytics.deriveWeeklyActivity(state, query);
         return {
@@ -65,9 +68,11 @@
         let activeSection = "summary";
         let activityMetric = "votes";
         let measuredMilliseconds = 0;
+        let hasChosenSeason = false;
         const byId = (id) => document.getElementById(id);
         const elements = {
             view: byId("analytics"),
+            season: byId("analytics-season"),
             range: byId("analytics-range"),
             category: byId("analytics-category"),
             gender: byId("analytics-gender"),
@@ -96,12 +101,31 @@
 
         function filters() {
             return {
+                seasonId: elements.season.value || "all-time",
                 range: elements.range.value,
                 categoryId: elements.category.value,
                 gender: elements.gender.value,
                 groupId: elements.group.value,
                 includeOpen: elements.includeOpen.checked
             };
+        }
+
+        function renderSeasonOptions(state) {
+            const selected = hasChosenSeason ? elements.season.value : state.settings.currentSeasonId || "all-time";
+            const fragment = document.createDocumentFragment();
+            const allTime = element("option", "", "Todos los tiempos");
+            allTime.value = "all-time";
+            fragment.append(allTime);
+            [...(state.seasons || [])].sort((left, right) => (
+                right.label.localeCompare(left.label, "es", { numeric: true })
+            )).forEach((record) => {
+                const option = element("option", "", `${record.label} · ${record.status === "OPEN" ? "En curso" : "Cerrada"}`);
+                option.value = record.id;
+                fragment.append(option);
+            });
+            elements.season.replaceChildren(fragment);
+            elements.season.value = [...elements.season.options].some((option) => option.value === selected)
+                ? selected : state.settings.currentSeasonId || "all-time";
         }
 
         function renderGroupOptions(state) {
@@ -440,7 +464,8 @@
             const category = model.query.categoryId ? categoryLabel(model.query.categoryId) : "Todas las categorías";
             const gender = model.query.gender ? genderLabel(model.query.gender) : "Todos los géneros";
             const weeks = model.scope.weekIds.length;
-            elements.scope.textContent = `${category} · ${gender} · ${weeks} semana${weeks === 1 ? "" : "s"}`;
+            const selectedSeason = getState().seasons?.find((record) => record.id === model.query.seasonId);
+            elements.scope.textContent = `${selectedSeason?.label || "Todos los tiempos"} · ${category} · ${gender} · ${weeks} semana${weeks === 1 ? "" : "s"}`;
             elements.liveStatus.hidden = !model.query.includeOpen;
             elements.renderTime.textContent = `Actualizado en ${decimal(measuredMilliseconds, 0)} ms · sin caché`;
         }
@@ -448,6 +473,7 @@
         function render() {
             const state = getState();
             renderGroupOptions(state);
+            renderSeasonOptions(state);
             const startedAt = performance.now();
             const model = createDashboardModel(state, filters());
             measuredMilliseconds = performance.now() - startedAt;
@@ -473,12 +499,13 @@
             if (focus) elements.tabs.find((tab) => tab.dataset.analyticsTab === sectionId)?.focus();
         }
 
+        elements.season.addEventListener("change", () => { hasChosenSeason = true; render(); });
         [elements.range, elements.category, elements.gender, elements.group, elements.includeOpen]
             .forEach((control) => control.addEventListener("change", render));
         elements.performanceSort.addEventListener("change", render);
         elements.activityMetric.addEventListener("change", () => {
             activityMetric = elements.activityMetric.value;
-            renderActivityChart({ activity: analytics.deriveWeeklyActivity(getState(), createQuery(filters())) });
+            renderActivityChart({ activity: analytics.deriveWeeklyActivity(getState(), createQuery(filters(), getState())) });
         });
         elements.tabs.forEach((tab, index) => {
             tab.addEventListener("click", () => selectSection(tab.dataset.analyticsTab));

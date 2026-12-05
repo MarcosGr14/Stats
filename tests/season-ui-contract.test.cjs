@@ -19,9 +19,12 @@ test("loads the shared Season source before its view and the application", () =>
     assert.ok(html.indexOf("js/seasons.js") < html.indexOf("js/season-view.js"));
     assert.ok(html.indexOf("js/season.js") < html.indexOf("js/season-view.js"));
     assert.ok(html.indexOf("js/season-view.js") < html.indexOf("js/app.js"));
-    assert.match(html, /js\/app\.js\?v=2\.17\.0/);
+    assert.match(html, /js\/app\.js\?v=2\.18\.0/);
     assert.match(html, /id="nav-results" href="#results"/);
     assert.match(html, /data-results-tab="season"/);
+    assert.match(html, /id="analytics-season"/);
+    assert.match(html, /id="classification-season-note"|classification-season-note/);
+    assert.match(html, /Evaluación abierta[\s\S]*?En observación[\s\S]*?Clasificación/);
     assert.match(app, /seasonController = seasonViewService\.createController/);
     assert.match(app, /seasonController\.activate\("rankings"\)/);
     assert.match(app, /seasonController\.activate\("season"\)/);

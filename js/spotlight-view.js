@@ -22,6 +22,7 @@
         const getState = options.getState;
         const viewParticipant = options.viewParticipant;
         let selectedWeekId = "";
+        let selectedSeasonId = "";
         let selectedCategoryId = constants.CATEGORIES[0].id;
         let selectedGender = "female";
         let imageUrls = [];
@@ -30,6 +31,8 @@
             mode: document.getElementById("spotlight-mode"),
             intro: document.getElementById("spotlight-intro"),
             weekSelect: document.getElementById("spotlight-week-select"),
+            seasonSelect: document.getElementById("spotlight-season-filter"),
+            seasonContext: document.getElementById("spotlight-season-context"),
             empty: document.getElementById("spotlight-empty"),
             workspace: document.getElementById("spotlight-workspace"),
             categoryTabs: document.getElementById("spotlight-category-tabs"),
@@ -148,15 +151,39 @@
         }
 
         function renderWeekOptions(state) {
-            const weeks = [...state.weeks].sort((left, right) => right.id.localeCompare(left.id));
+            const seasons = [...(state.seasons || [])].sort((left, right) => (
+                right.label.localeCompare(left.label, "es", { numeric: true })
+            ));
+            if (!selectedSeasonId) selectedSeasonId = state.settings.currentSeasonId || "all-time";
+            if (selectedSeasonId !== "all-time" && !seasons.some((item) => item.id === selectedSeasonId)) {
+                selectedSeasonId = state.settings.currentSeasonId || "all-time";
+            }
+            const seasonFragment = document.createDocumentFragment();
+            const allTime = element("option", "", "Todos los tiempos");
+            allTime.value = "all-time";
+            seasonFragment.append(allTime);
+            seasons.forEach((record) => {
+                const option = element("option", "", `${record.label} · ${record.status === "OPEN" ? "En curso" : "Cerrada"}`);
+                option.value = record.id;
+                seasonFragment.append(option);
+            });
+            elements.seasonSelect.replaceChildren(seasonFragment);
+            elements.seasonSelect.value = selectedSeasonId;
+            const seasonRecord = seasons.find((item) => item.id === selectedSeasonId);
+            elements.seasonContext.textContent = `${seasonRecord?.label || "Todos los tiempos"} · Resultados semanales`;
+            const scopedWeekIds = selectedSeasonId === "all-time" ? null : new Set(seasonRecord?.weekIds || []);
+            const weeks = [...state.weeks]
+                .filter((week) => scopedWeekIds === null || scopedWeekIds.has(week.id))
+                .sort((left, right) => right.id.localeCompare(left.id));
             if (!weeks.some((week) => week.id === selectedWeekId)) {
-                selectedWeekId = state.settings.activeWeekId && weeks.some((week) => week.id === state.settings.activeWeekId)
+                selectedWeekId = selectedSeasonId === state.settings.currentSeasonId
+                    && state.settings.activeWeekId && weeks.some((week) => week.id === state.settings.activeWeekId)
                     ? state.settings.activeWeekId
                     : weeks[0]?.id || "";
             }
             const fragment = document.createDocumentFragment();
             if (weeks.length === 0) {
-                const empty = element("option", "", "Aún no hay semanas");
+                const empty = element("option", "", seasonRecord ? `Aún no hay semanas en ${seasonRecord.label}` : "Aún no hay semanas");
                 empty.value = "";
                 fragment.append(empty);
             } else {
@@ -313,6 +340,11 @@
 
         elements.weekSelect.addEventListener("change", () => {
             selectedWeekId = elements.weekSelect.value;
+            render();
+        });
+        elements.seasonSelect.addEventListener("change", () => {
+            selectedSeasonId = elements.seasonSelect.value;
+            selectedWeekId = "";
             render();
         });
         elements.categoryTabs.addEventListener("click", (event) => {

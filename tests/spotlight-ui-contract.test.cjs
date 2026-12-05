@@ -21,10 +21,13 @@ test("loads Weekly Spotlight derivation and view before the application", () => 
 
 test("exposes week, six categories and separate Mujeres and Hombres controls accessibly", () => {
     assert.match(html, /id="spotlight-week-select"/);
+    assert.match(html, /id="spotlight-season-filter"/);
+    assert.match(html, /value="all-time">Todos los tiempos/);
     assert.match(html, /id="spotlight-category-tabs" role="tablist" aria-label="Categoría"/);
     assert.match(html, /data-spotlight-gender="female" aria-pressed="true"/);
     assert.match(html, /data-spotlight-gender="male" aria-pressed="false"/);
     assert.match(view, /constants\.CATEGORIES\.forEach/);
+    assert.match(view, /scopedWeekIds/);
     assert.match(view, /ArrowRight/);
     assert.match(view, /ArrowLeft/);
 });
@@ -55,4 +58,5 @@ test("has mobile, tablet, desktop and reduced-motion safeguards", () => {
     assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
     assert.match(css, /grid-template-columns: 1fr/);
     assert.match(css, /overflow-x: auto/);
+    assert.match(css, /spotlight-category-tabs button \{ flex: 1 1 0/);
 });

@@ -5,10 +5,11 @@
     const data = namespace.data;
     if (!data) throw new Error("Stats V2 data must load before the participant catalog.");
 
-    const CATALOG_VERSION = 2;
+    const CATALOG_VERSION = 3;
     const GROUPS = Object.freeze([
         ["aespa", "female", "Karina|Giselle|Winter|Ningning"],
         ["Alice Syndrome", "female", "Taira|Awon|Sebeen|Jeongmin"],
+        ["BABYMONSTER", "female", "Ruka|Pharita|Asa|Ahyeon|Rami|Rora|Chiquita"],
         ["BLACKPINK", "female", "Jisoo|Jennie|Rosé|Lisa"],
         ["GIRLSET", "female", "Lexi|Camila|Kendall|Savanna"],
         ["Hearts2Hearts", "female", "Jiwoo|Carmen|Yuha|Stella|Juun|A-na|Ian|Ye-on"],
@@ -28,6 +29,7 @@
         ["YOUNG POSSE", "female", "Sunhye|Yeonjung|Jiana|Doeun|Jieun"],
         ["&TEAM", "male", "K|Fuma|Nicholas|EJ|Yuma|Jo|Harua|Taki|Maki"],
         ["ALLDAY PROJECT", "male", "Tarzzan|Woochan"],
+        ["ALLDAY PROJECT", "female", "Annie|Bailey|Youngseo"],
         ["ATEEZ", "male", "Hongjoong|Seonghwa|Yunho|Yeosang|San|Mingi|Wooyoung|Jongho"],
         ["CORTIS", "male", "Martin|James|Juhoon|Seonghyeon|Keonho"],
         ["DAY6", "male", "Sungjin|Young K|Wonpil|Dowoon"],
@@ -36,6 +38,8 @@
         ["GOT7", "male", "Jay B|Mark|Jackson|Jinyoung|Youngjae|BamBam|Yugyeom"],
         ["iKON", "male", "Jay|Song|Bobby|DK|Ju-ne|Chan"],
         ["KickFlip", "male", "Kyehoon|Amaru|Donghwa|Juwang|Minje|Keiju|Donghyeon"],
+        ["KARD", "male", "J.Seph|BM"],
+        ["KARD", "female", "Somin|Jiwoo"],
         ["LNGSHOT", "male", "Ohyul|Ryul|Woojin|Louis"],
         ["MONSTA X", "male", "Shownu|Minhyuk|Kihyun|Hyungwon|Joohoney|I.M."],
         ["NCT 127", "male", "Taeyong|Johnny|Yuta|Doyoung|Jaehyun|Jungwoo|Haechan"],
@@ -45,10 +49,13 @@
         ["TOMORROW X TOGETHER (TXT)", "male", "Soobin|Yeonjun|Beomgyu|Taehyun|Huening Kai"],
         ["TREASURE", "male", "Choi Hyun-suk|Jihoon|Yoshi|Junkyu|Yoon Jae-hyuk|Asahi|Doyoung|Haruto|Park Jeong-woo|So Jung-hwan"],
         ["WayV", "male", "Kun|Ten|Winwin|Xiaojun|Hendery|Yangyang"],
-        ["Xdinary Heroes", "male", "Jungsu|Gaon|O.de|Jun Han|Jooyeon"]
+        ["Xdinary Heroes", "male", "Jungsu|Gaon|O.de|Jun Han|Jooyeon"],
+        ["NiziU", "female", "Mako|Rio|Maya|Riku|Ayaka|Mayuka|Rima|Miihi|Nina"],
+        ["TWS", "male", "Shinyu|Dohoon|Youngjae|Hanjin|Jihoon|Kyungmin"]
     ]);
     const SOLOISTS = Object.freeze([
-        ["B.I", "male"], ["EVAN", "male"], ["Jeon Somi", "female"], ["Keshi", "male"],
+        ["B.I", "male"], ["EVAN", "male"], ["GRAY", "male"], ["Jay Park", "male"],
+        ["Jeon Somi", "female"], ["Keshi", "male"], ["Lee Hi", "female"],
         ["SIK-K", "male"], ["WOODZ", "male"], ["Yves", "female"]
     ]);
     const GROUP_ALIASES = Object.freeze({
@@ -56,6 +63,14 @@
         nct127: ["NCT127"],
         tomorrowxtogethertxt: ["TXT", "Tomorrow X Together"]
     });
+    const ENTRIES_WITHOUT_PORTRAIT = new Set([
+        ...["Annie", "Bailey", "Youngseo"].map((name) => `alldayproject|${comparable(name)}`),
+        ...["Ruka", "Pharita", "Asa", "Ahyeon", "Rami", "Rora", "Chiquita"].map((name) => `babymonster|${comparable(name)}`),
+        ...["Mako", "Rio", "Maya", "Riku", "Ayaka", "Mayuka", "Rima", "Miihi", "Nina"].map((name) => `niziu|${comparable(name)}`),
+        ...["Shinyu", "Dohoon", "Youngjae", "Hanjin", "Jihoon", "Kyungmin"].map((name) => `tws|${comparable(name)}`),
+        ...["J.Seph", "BM", "Somin", "Jiwoo"].map((name) => `kard|${comparable(name)}`),
+        ...["GRAY", "Jay Park", "Lee Hi"].map((name) => `solo|${comparable(name)}`)
+    ]);
 
     function comparable(value) {
         return String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
@@ -68,6 +83,7 @@
             .toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     }
     function catalogPhotoUrl(entry) {
+        if (ENTRIES_WITHOUT_PORTRAIT.has(`${entry.group ? comparable(entry.group) : "solo"}|${comparable(entry.name)}`)) return null;
         const groupAliases = { "&TEAM": "and-team", "i-dle": "idle", "NCT 127": "nct-127", "TOMORROW X TOGETHER (TXT)": "txt" };
         const group = entry.group ? (groupAliases[entry.group] || photoSlug(entry.group)) : "solista";
         return `assets/participants/${group}-${photoSlug(entry.name)}.webp`;
