@@ -5,7 +5,7 @@
     const data = namespace.data;
     if (!data) throw new Error("Stats V2 data must load before the participant catalog.");
 
-    const CATALOG_VERSION = 3;
+    const CATALOG_VERSION = 4;
     const GROUPS = Object.freeze([
         ["aespa", "female", "Karina|Giselle|Winter|Ningning"],
         ["Alice Syndrome", "female", "Taira|Awon|Sebeen|Jeongmin"],

@@ -95,3 +95,20 @@ test("is idempotent and does not recreate an intentionally removed catalog entry
     assert.equal(second.state.participants.some((item) => item.id === removedId), false);
     assert.equal(second.state.participants.length, 273);
 });
+
+test("upgrades an existing catalog to the latest attributed portraits", () => {
+    const state = data.createEmptyState(stamp);
+    state.settings.fanChoiceCatalogVersion = 3;
+    state.groups.push(data.createGroup({ id: "group-allday", name: "ALLDAY PROJECT" }, stamp));
+    state.participants.push(data.createParticipant({
+        id: "existing-annie", name: "Annie", groupId: "group-allday", gender: "female", catalogPhotoUrl: null
+    }, stamp));
+
+    const result = participantCatalog.ensureFanChoiceCatalog(state, stamp);
+
+    assert.equal(result.changed, true);
+    assert.equal(result.state.participants.find((item) => item.id === "existing-annie").catalogPhotoUrl,
+        "assets/participants/allday-project-annie.webp");
+    assert.equal(result.state.settings.fanChoiceCatalogVersion, 4);
+    assert.equal(data.validateState(result.state).valid, true);
+});
