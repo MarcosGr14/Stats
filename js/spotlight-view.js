@@ -44,6 +44,8 @@
             praised: document.getElementById("spotlight-praised"),
             praisedName: document.getElementById("spotlight-praised-name"),
             praisedCount: document.getElementById("spotlight-praised-count"),
+            topSection: document.getElementById("spotlight-top-section"),
+            topTitle: document.getElementById("spotlight-top-title"),
             winnerCopy: document.getElementById("spotlight-winner-copy"),
             podium: document.getElementById("spotlight-podium"),
             rankingSummary: document.getElementById("spotlight-ranking-summary"),
@@ -58,25 +60,45 @@
             imageUrls = [];
         }
 
+        function resolveCatalogPhoto(participant) {
+            if (participant.catalogPhotoUrl) return participant.catalogPhotoUrl;
+            const state = getState();
+            const group = state.groups.find((item) => item.id === participant.groupId)?.name || null;
+            const normalize = (name) => String(name || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "");
+            const entry = namespace.participantCatalog?.entries.find((item) => (
+                normalize(item.name) === normalize(participant.name) && normalize(item.group) === normalize(group)
+            ));
+            return entry ? namespace.participantCatalog.catalogPhotoUrl(entry) : null;
+        }
+
         async function loadPhoto(participant, image, fallback) {
-            try {
-                const record = participant.imageId ? await imageStorage.getImage(participant.imageId) : null;
-                if (!image.isConnected) return;
-                if (record?.blob) {
-                    const url = URL.createObjectURL(record.blob);
-                    imageUrls.push(url);
-                    image.src = url;
-                } else if (participant.catalogPhotoUrl) image.src = participant.catalogPhotoUrl;
-                else return;
-                image.hidden = false;
-                fallback.hidden = true;
-            } catch (_) {
-                if (participant.catalogPhotoUrl && image.isConnected) {
-                    image.src = participant.catalogPhotoUrl;
-                    image.hidden = false;
-                    fallback.hidden = true;
+            const catalogUrl = resolveCatalogPhoto(participant);
+            let customUrl = null;
+            if (participant.imageId) {
+                try {
+                    const record = await imageStorage.getImage(participant.imageId);
+                    if (!image.isConnected) return;
+                    if (record?.blob) {
+                        customUrl = URL.createObjectURL(record.blob);
+                        imageUrls.push(customUrl);
+                    }
+                } catch {
+                    if (!image.isConnected) return;
                 }
             }
+
+            image.addEventListener("load", () => {
+                image.classList.add("is-loaded");
+                fallback.hidden = true;
+            }, { once: true });
+            image.addEventListener("error", () => {
+                if (customUrl && catalogUrl) {
+                    customUrl = null;
+                    image.src = catalogUrl;
+                }
+            });
+            const source = customUrl || catalogUrl;
+            if (source) image.src = source;
         }
 
         function createPhoto(participant) {
@@ -87,10 +109,10 @@
             image.loading = "lazy";
             image.decoding = "async";
             image.alt = `Foto de ${participant.name}`;
-            image.hidden = true;
+            image.className = "spotlight-photo-image";
             const fallback = element("span", "", initials(participant.name));
             photo.append(image, fallback);
-            if (participant.imageId || participant.catalogPhotoUrl) loadPhoto(participant, image, fallback);
+            loadPhoto(participant, image, fallback);
             return photo;
         }
 
@@ -107,6 +129,7 @@
         }
 
         function appendReasons(container, item) {
+            if (!item.topReasonTags.length) return;
             const reasons = element("div", "spotlight-reasons");
             reasons.setAttribute("aria-label", "Motivos semanales principales");
             item.topReasonTags.forEach((reason) => {
@@ -125,14 +148,16 @@
         function createPodiumCard(item) {
             const card = element("article", "spotlight-card");
             card.dataset.rank = String(item.rank);
-            card.append(element("span", "spotlight-rank", String(item.rank)), createPhoto(item.participant));
-            card.append(
+            const body = element("div", "spotlight-card-body");
+            body.append(
+                element("p", "spotlight-rank", `Puesto ${item.rank}`),
                 element("h3", "", item.participant.name),
                 element("p", "spotlight-group", item.group?.name || "Solista / Sin grupo")
             );
-            appendMetrics(card, item);
-            appendReasons(card, item);
-            card.append(participantButton(item.participant.id));
+            appendMetrics(body, item);
+            appendReasons(body, item);
+            body.append(participantButton(item.participant.id));
+            card.append(createPhoto(item.participant), body);
             return card;
         }
 
@@ -295,7 +320,7 @@
             elements.mode.textContent = isOfficial ? "Resultados oficiales" : "Resultados en vivo";
             elements.mode.className = `spotlight-mode spotlight-mode--${isOfficial ? "official" : "live"}`;
             elements.intro.textContent = isOfficial
-                ? "Resultados cerrados e inmutables, derivados del registro semanal."
+                ? "Resultados de la semana cerrada."
                 : "Vista provisional: cambia inmediatamente cuando se editan votos de la semana abierta.";
             elements.resultKicker.textContent = isOfficial ? "Ranking semanal oficial" : "Ranking en vivo · Provisional";
             elements.resultTitle.textContent = `${categoryLabel(selectedCategoryId)} ${genderAdjective(selectedGender)}`;
@@ -312,6 +337,8 @@
                 elements.praisedCount.textContent = `${result.mostPraisedSkill.count} mención${result.mostPraisedSkill.count === 1 ? "" : "es"} semanal${result.mostPraisedSkill.count === 1 ? "" : "es"}`;
             }
 
+            elements.topSection.hidden = result.topThree.length === 0;
+            elements.topTitle.textContent = result.topThree.length === 1 ? "Primer puesto" : "Podio";
             const podium = document.createDocumentFragment();
             result.topThree.forEach((item) => podium.append(createPodiumCard(item)));
             elements.podium.replaceChildren(podium);
