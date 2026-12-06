@@ -109,6 +109,30 @@ test("upgrades an existing catalog to the latest attributed portraits", () => {
     assert.equal(result.changed, true);
     assert.equal(result.state.participants.find((item) => item.id === "existing-annie").catalogPhotoUrl,
         "assets/participants/allday-project-annie.webp");
-    assert.equal(result.state.settings.fanChoiceCatalogVersion, 4);
+    assert.equal(result.state.settings.fanChoiceCatalogVersion, 5);
+    assert.equal(data.validateState(result.state).valid, true);
+});
+
+test("completes missing members in an existing group without duplicating present members", () => {
+    const state = data.createEmptyState(stamp);
+    state.settings.fanChoiceCatalogVersion = 4;
+    state.groups.push(data.createGroup({ id: "existing-aespa", name: "AESPA" }, stamp));
+    state.participants.push(data.createParticipant({
+        id: "existing-karina", name: "KARINA", groupId: "existing-aespa", gender: "female",
+        catalogPhotoUrl: null
+    }, stamp));
+
+    const result = participantCatalog.ensureFanChoiceCatalog(state, stamp);
+    const aespa = result.state.participants.filter((item) => {
+        const group = result.state.groups.find((candidate) => candidate.id === item.groupId);
+        return group && group.name.toLowerCase() === "aespa";
+    });
+
+    assert.equal(aespa.length, 4);
+    assert.deepEqual(aespa.map((item) => item.name.toLowerCase()).sort(), ["giselle", "karina", "ningning", "winter"]);
+    assert.equal(aespa.find((item) => item.id === "existing-karina").catalogPhotoUrl,
+        "assets/participants/aespa-karina.webp");
+    assert.ok(aespa.every((item) => item.catalogPhotoUrl && fs.existsSync(path.join(projectRoot, item.catalogPhotoUrl))));
+    assert.equal(result.state.settings.fanChoiceCatalogVersion, 5);
     assert.equal(data.validateState(result.state).valid, true);
 });
