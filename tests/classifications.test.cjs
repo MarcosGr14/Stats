@@ -28,10 +28,11 @@ function fixture() {
     return state;
 }
 
-test("classification requires three complete weeks, the average threshold and both reviewers", () => {
+test("classification requires enough credits, the average threshold and both reviewers", () => {
     let state = fixture();
     const evidence = classifications.evidenceFor(state, "dino", "dance");
     assert.equal(evidence.weeksEvaluated, 3);
+    assert.equal(evidence.weekCredits, 6);
     assert.equal(evidence.averagePoints, 5);
     assert.deepEqual(evidence.evidenceTypes, ["performance", "fancam"]);
     assert.equal(evidence.reviewPeriod, "2026-03-31");
@@ -52,8 +53,8 @@ test("classification requires three complete weeks, the average threshold and bo
 
 test("criteria are editable but bounded per category", () => {
     const state = fixture();
-    const updated = classifications.updateCriteria(state, "dance", { minimumWeeks: 4, minimumAveragePoints: 4.5, minimumEvidenceTypes: 3 });
-    assert.deepEqual(classifications.criteriaFor(updated, "dance"), { minimumWeeks: 4, minimumAveragePoints: 4.5, minimumEvidenceTypes: 3 });
+    const updated = classifications.updateCriteria(state, "dance", { minimumWeeks: 7, minimumAveragePoints: 4.5, minimumEvidenceTypes: 3 });
+    assert.deepEqual(classifications.criteriaFor(updated, "dance"), { minimumWeeks: 7, minimumAveragePoints: 4.5, minimumEvidenceTypes: 3 });
     assert.equal(classifications.evidenceFor(updated, "dino", "dance").meetsEvidence, false);
     assert.throws(() => classifications.updateCriteria(state, "dance", { minimumWeeks: 0, minimumAveragePoints: 8 }),
         (error) => error.code === "INVALID_CRITERIA");
@@ -101,4 +102,34 @@ test("assigns the first week after confirmation to the scoring period", () => {
     const assigned = seasons.assignWeekToCurrentSeason(next.state, next.week.id, timestamp);
     const record = seasons.currentSeason(assigned).categoryClassifications[JSON.stringify(["dino", "dance"])];
     assert.deepEqual(record.periods, [{ weekIds: [next.week.id] }]);
+});
+
+test("a solo vote counts once and a shared week counts twice", () => {
+    const state = fixture();
+    state.weeklyVotes = state.weeklyVotes.filter((vote) => !(vote.weekId === "2026-W13" && vote.userId === "p2"));
+    const mixed = classifications.evidenceFor(state, "dino", "dance");
+    assert.equal(mixed.weeksEvaluated, 3);
+    assert.equal(mixed.sharedWeeks, 2);
+    assert.equal(mixed.weekCredits, 5);
+    assert.equal(mixed.averagePoints, 16 / 3);
+    assert.equal(mixed.ready, true);
+
+    state.weeklyVotes = state.weeklyVotes.filter((vote) => vote.userId === "p1");
+    const solo = classifications.evidenceFor(state, "dino", "dance");
+    assert.equal(solo.weekCredits, 3);
+    assert.equal(solo.averagePoints, 6);
+    assert.equal(solo.ready, false);
+});
+
+test("updates existing active season thresholds to five once", () => {
+    const state = fixture();
+    delete state.seasons[0].classificationWeekCredits;
+    state.seasons[0].classificationCriteria.dance.minimumWeeks = 3;
+    const migrated = seasons.ensureCurrentSeason(state, timestamp);
+    assert.equal(migrated.season.classificationCriteria.dance.minimumWeeks, 5);
+
+    const customized = classifications.updateCriteria(migrated.state, "dance", {
+        minimumWeeks: 6, minimumAveragePoints: 4.2, minimumEvidenceTypes: 2
+    }, timestamp);
+    assert.equal(seasons.ensureCurrentSeason(customized, timestamp).season.classificationCriteria.dance.minimumWeeks, 6);
 });

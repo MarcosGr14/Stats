@@ -355,8 +355,8 @@
                 const evidence = candidate.evidence;
                 const average = evidence.weeksEvaluated ? `${decimal(evidence.averagePoints, 1)}/6` : "Sin promedio";
                 const criteria = [
-                    ["Semanas cerradas con P1 y P2", `${evidence.weeksEvaluated} de ${evidence.minimumWeeks}`,
-                        evidence.weeksEvaluated >= evidence.minimumWeeks],
+                    ["Créditos de semanas cerradas", `${evidence.weekCredits} de ${evidence.minimumWeeks}`,
+                        evidence.weekCredits >= evidence.minimumWeeks],
                     ["Promedio semanal", `${average} · mínimo ${decimal(evidence.minimumAveragePoints, 1)}`,
                         evidence.weeksEvaluated > 0 && evidence.averagePoints >= evidence.minimumAveragePoints],
                     ["Tipos de evidencia", `${evidence.evidenceTypes.length} de ${evidence.minimumEvidenceTypes}`,
@@ -371,13 +371,17 @@
                     checklist.append(row);
                 }
                 card.append(checklist);
+                if (evidence.weeksEvaluated) {
+                    card.append(element("p", "classification-review-progress",
+                        `Con un voto: ${evidence.weeksEvaluated - evidence.sharedWeeks} · Con ambos votos: ${evidence.sharedWeeks}`));
+                }
                 if (candidate.nominatedWeeks) {
                     card.append(element("p", "classification-review-progress", `Veces en la lista semanal: ${candidate.nominatedWeeks}`));
                 }
                 const pendingWeeks = candidate.weeksWithVotes - candidate.evidence.weeksEvaluated;
                 if (pendingWeeks > 0 && candidate.status !== "paused") {
                     card.append(element("p", "classification-review-progress",
-                        `${pendingWeeks} semana(s) con votos pendientes de completar o cerrar. Solo cuentan semanas cerradas con evaluación de P1 y P2.`));
+                        `${pendingWeeks} semana(s) con evaluaciones que aún deben cerrarse para sumar créditos.`));
                 }
                 if (candidate.evidence.reviewOpen && candidate.status !== "classified") {
                     card.append(element("p", "classification-review-progress", `Periodo de revisión abierto: ${candidate.evidence.reviewPeriod}`));
@@ -427,7 +431,7 @@
                 const row = element("div", "classification-criteria-row");
                 row.append(element("strong", "", categoryLabel(id)));
                 row.append(element("p", "classification-rubric", constants.CATEGORY_RUBRICS[id]));
-                const weeksLabel = element("label", "", "Semanas completas");
+                const weeksLabel = element("label", "", "Créditos de semanas");
                 const weeks = element("input"); weeks.type = "number"; weeks.min = "1"; weeks.max = "52"; weeks.step = "1";
                 weeks.name = `${id}-weeks`; weeks.value = criteria.minimumWeeks; weeks.required = true;
                 weeks.disabled = !canEditCriteria; weeksLabel.append(weeks);

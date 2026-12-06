@@ -4,7 +4,7 @@
     const namespace = root.StatsV2 || {};
 
     const constants = {
-        APP_VERSION: "2.18.5",
+        APP_VERSION: "2.18.6",
         SCHEMA_VERSION: 2,
         BACKUP_FORMAT: "stats-v2-backup",
         BACKUP_FORMAT_VERSION: 1,
@@ -14,7 +14,7 @@
         MAX_WEEKLY_NOTE_LENGTH: 500,
         MAX_WEEKLY_SOURCE_URL_LENGTH: 500,
         MAX_WEEKLY_STANDOUTS: 5,
-        CLASSIFICATION_DEFAULTS: Object.freeze({ minimumWeeks: 3, minimumAveragePoints: 4.2, minimumEvidenceTypes: 2 }),
+        CLASSIFICATION_DEFAULTS: Object.freeze({ minimumWeeks: 5, minimumAveragePoints: 4.2, minimumEvidenceTypes: 2 }),
         CATEGORY_RUBRICS: Object.freeze({
             vocal: "Estabilidad, control, tono y expresión.",
             rap: "Ritmo y flow, dicción, entrega y adaptación.",

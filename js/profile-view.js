@@ -113,7 +113,7 @@
                     ? `Clasificado${assessment.classifiedPeriod ? ` desde ${assessment.classifiedPeriod}` : ""}`
                     : assessment.status === "paused" ? "En pausa"
                         : assessment.evidence.ready ? "Listo para revisión"
-                            : `${assessment.evidence.weeksEvaluated}/${criteria.minimumWeeks} semanas · En observación`;
+                            : `${assessment.evidence.weekCredits}/${criteria.minimumWeeks} créditos · En observación`;
                 const item = element("span", `profile-classification-status profile-classification-status--${assessment.status}`,
                     `${label}: ${statusLabel}`);
                 item.title = `${assessment.evidence.evidenceTypes.length}/${criteria.minimumEvidenceTypes} tipos de evidencia · promedio ${assessment.evidence.averagePoints.toFixed(1)}/6`;

@@ -56,8 +56,9 @@
                 && vote.participantId === participantId && vote.categoryId === categoryId
                 && !vote.legacyUncategorized);
             const voterIds = new Set(votes.map((vote) => vote.userId));
-            if (!constants.VOTER_IDS.every((id) => voterIds.has(id))) return [];
-            return [{ weekId: week.id, points: votes.reduce((sum, vote) => sum + (ratingScores.get(vote.rating) || 0), 0),
+            if (!voterIds.size) return [];
+            return [{ weekId: week.id, credits: voterIds.size,
+                points: votes.reduce((sum, vote) => sum + (ratingScores.get(vote.rating) || 0), 0) * 2 / voterIds.size,
                 evidenceTypes: votes.map((vote) => vote.sourceType).filter(Boolean) }];
         });
         const averagePoints = completed.length
@@ -76,10 +77,14 @@
         const evidenceTypes = [...new Set(completed.flatMap((week) => week.evidenceTypes))];
         const reviewPeriod = currentReviewPeriod(state);
         const reviewOpen = Boolean(reviewPeriod && record?.lastReviewedPeriod !== reviewPeriod);
-        const meetsEvidence = completed.length >= criteria.minimumWeeks && averagePoints >= criteria.minimumAveragePoints
+        const weekCredits = completed.reduce((sum, week) => sum + week.credits, 0);
+        const sharedWeeks = completed.filter((week) => week.credits === 2).length;
+        const meetsEvidence = weekCredits >= criteria.minimumWeeks && averagePoints >= criteria.minimumAveragePoints
             && evidenceTypes.length >= criteria.minimumEvidenceTypes;
         return {
             weeksEvaluated: completed.length,
+            weekCredits,
+            sharedWeeks,
             averagePoints,
             minimumWeeks: criteria.minimumWeeks,
             minimumAveragePoints: criteria.minimumAveragePoints,
@@ -148,7 +153,7 @@
         if (!Number.isInteger(minimumWeeks) || minimumWeeks < 1 || minimumWeeks > 52
             || !Number.isFinite(minimumAveragePoints) || minimumAveragePoints < 0 || minimumAveragePoints > 6
             || !Number.isInteger(minimumEvidenceTypes) || minimumEvidenceTypes < 1 || minimumEvidenceTypes > constants.EVIDENCE_TYPES.length) {
-            throw new ClassificationError("INVALID_CRITERIA", "Usa 1–52 semanas, promedio 0–6 y 1–6 tipos de evidencia.");
+            throw new ClassificationError("INVALID_CRITERIA", "Usa 1–52 créditos de semanas, promedio 0–6 y 1–6 tipos de evidencia.");
         }
         const next = cloneState(state);
         const season = currentSeason(next);
@@ -166,7 +171,7 @@
         const assessed = assessmentFor(state, participantId, categoryId);
         if (assessed.participant.archivedAt !== null) throw new ClassificationError("PARTICIPANT_ARCHIVED", "Restaura al participante antes de clasificarlo.");
         if (action === "classified" && !assessed.evidence.meetsEvidence) {
-            throw new ClassificationError("EVIDENCE_INCOMPLETE", "Aún faltan semanas completas, promedio mínimo o tipos de evidencia.");
+            throw new ClassificationError("EVIDENCE_INCOMPLETE", "Aún faltan créditos de semanas, promedio mínimo o tipos de evidencia.");
         }
         if (!assessed.evidence.reviewOpen) throw new ClassificationError("REVIEW_CLOSED", "La revisión de clasificación abre al cierre de cada trimestre.");
         if (action === "paused" && assessed.status !== "classified") {

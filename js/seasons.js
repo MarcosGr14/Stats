@@ -52,13 +52,15 @@
         return weekYear || fallbackSeasonYear(timestamp);
     }
     function createOpenSeason(number, weekIds, timestamp, year = fallbackSeasonYear(timestamp)) {
-        return data.createSeason({
+        const record = data.createSeason({
             id: `season-${number}`,
             label: `TEMPORADA ${year}`,
             status: "OPEN",
             weekIds,
             startWeekId: weekIds[0] || null
         }, timestamp);
+        record.classificationWeekCredits = true;
+        return record;
     }
 
     function ensureCurrentSeason(state, timestamp = new Date().toISOString()) {
@@ -120,6 +122,14 @@
                     changed = true;
                 }
             });
+        }
+        // Apply the new qualification threshold once, then honor later edits in Datos.
+        if (current.classificationWeekCredits !== true) {
+            for (const { id } of constants.CATEGORIES) {
+                current.classificationCriteria[id].minimumWeeks = constants.CLASSIFICATION_DEFAULTS.minimumWeeks;
+            }
+            current.classificationWeekCredits = true;
+            changed = true;
         }
         if (!current.categoryClassifications) {
             current.categoryClassifications = {};
