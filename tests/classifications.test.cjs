@@ -74,3 +74,31 @@ test("pausing stops seasonal scoring and requires fresh evidence to reclassify",
     assert.throws(() => classifications.reviewClassification(paused.state, "dino", "dance", "p1"),
         (error) => error.code === "EVIDENCE_INCOMPLETE");
 });
+
+test("shows prenominations and partial evaluations before they count toward classification", () => {
+    let state = fixture();
+    state.weeklyVotes = [];
+    const opened = weekly.openNextIsoWeek(state, timestamp);
+    state = seasons.assignWeekToCurrentSeason(opened.state, opened.week.id, timestamp);
+    state = weekly.setNomination(state, opened.week.id, "dino", "dance", "p1").state;
+    const [nominee] = classifications.categoryCandidates(state, "dance");
+    assert.equal(nominee.nominatedWeeks, 1);
+    assert.equal(nominee.evidence.weeksEvaluated, 0);
+    state.weeklyVotes.push(data.createWeeklyVote({
+        id: "open-vote", weekId: opened.week.id, participantId: "dino", categoryId: "vocal",
+        userId: "p1", rating: "good"
+    }, timestamp));
+    const [observing] = classifications.categoryCandidates(state, "vocal");
+    assert.equal(observing.weeksWithVotes, 1);
+    assert.equal(observing.evidence.weeksEvaluated, 0);
+    assert.equal(observing.evidence.ready, false);
+});
+
+test("assigns the first week after confirmation to the scoring period", () => {
+    const p1 = classifications.reviewClassification(fixture(), "dino", "dance", "p1");
+    const p2 = classifications.reviewClassification(p1.state, "dino", "dance", "p2");
+    const next = weekly.openNextIsoWeek(p2.state, timestamp);
+    const assigned = seasons.assignWeekToCurrentSeason(next.state, next.week.id, timestamp);
+    const record = seasons.currentSeason(assigned).categoryClassifications[JSON.stringify(["dino", "dance"])];
+    assert.deepEqual(record.periods, [{ weekIds: [next.week.id] }]);
+});

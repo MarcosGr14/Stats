@@ -169,6 +169,7 @@
                 // Archived weekly snapshots and old category assignments remain the historical source of truth.
                 activeWeekIds = new Set(selectedWeekIds.filter((weekId) => {
                     const week = state.weeks.find((item) => item.id === weekId);
+                    if (targetSeason?.status === "OPEN") return row.participant.categoryIds.includes(row.categoryId);
                     return week?.participantCategoryIds?.[row.participantId]?.includes(row.categoryId)
                         || row.participant.categoryIds.includes(row.categoryId);
                 }));

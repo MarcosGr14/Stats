@@ -38,6 +38,7 @@
         let includeOpen = false;
         let categoryId = "vocal";
         let gender = "female";
+        let classificationGender = "all";
         let currentModel = null;
         let renderGeneration = 0;
         let imageUrls = [];
@@ -327,15 +328,14 @@
                 : emptyState("Sin provisionales", "No hay evaluaciones por debajo del mínimo en esta selección."));
         }
 
-        function renderClassificationReview(model) {
+        function renderClassificationReview() {
             const state = getState();
             const current = classifications.currentSeason(state);
-            const observed = classifications.categoryCandidates(state, model.categoryId, model.gender);
-            const candidates = observed.filter((item) => item.evidence.meetsEvidence || item.status === "classified");
+            const candidates = classifications.categoryCandidates(state, categoryId, classificationGender);
             const readyCount = candidates.filter((item) => item.evidence.ready && item.status !== "classified").length;
             const waitingCount = candidates.filter((item) => item.evidence.meetsEvidence && !item.evidence.reviewOpen
                 && item.status !== "classified").length;
-            const observingCount = observed.length - candidates.length;
+            const observingCount = candidates.filter((item) => item.status === "observation" && !item.evidence.meetsEvidence).length;
             elements.classificationSummary.textContent = `${readyCount} listo${readyCount === 1 ? "" : "s"} para revisión · ${waitingCount} esperan el próximo cierre trimestral · ${observingCount} en observación acumulando evidencia.`;
             elements.classificationEmpty.hidden = candidates.length > 0;
             const fragment = document.createDocumentFragment();
@@ -348,13 +348,22 @@
                 const statusText = candidate.status === "classified" ? "Clasificado"
                     : candidate.status === "paused" ? "En pausa"
                         : candidate.evidence.ready ? "Listo para revisión"
-                            : candidate.evidence.meetsEvidence ? "Revisión trimestral pendiente" : "En observación";
+                            : candidate.evidence.meetsEvidence ? "Espera revisión trimestral"
+                                : !candidate.weeksWithVotes && candidate.nominatedWeeks ? "Prenominación semanal" : "En observación";
                 heading.append(identity, element("span", `classification-state classification-state--${candidate.status}`, statusText));
                 card.append(heading);
                 const evidence = element("p", "classification-candidate__evidence",
                     `${candidate.evidence.weeksEvaluated}/${candidate.evidence.minimumWeeks} semanas · ${candidate.evidence.evidenceTypes.length}/${candidate.evidence.minimumEvidenceTypes} tipos de evidencia · promedio ${decimal(candidate.evidence.averagePoints, 1)}/6 · mínimo ${decimal(candidate.evidence.minimumAveragePoints, 1)}`);
                 card.append(evidence);
-                if (candidate.evidence.reviewPeriod && candidate.status !== "classified") {
+                if (candidate.nominatedWeeks) {
+                    card.append(element("p", "classification-review-progress", `Veces en la lista semanal: ${candidate.nominatedWeeks}`));
+                }
+                const pendingWeeks = candidate.weeksWithVotes - candidate.evidence.weeksEvaluated;
+                if (pendingWeeks > 0 && candidate.status !== "paused") {
+                    card.append(element("p", "classification-review-progress",
+                        `${pendingWeeks} semana(s) con votos pendientes de completar o cerrar. Solo cuentan semanas cerradas con evaluación de P1 y P2.`));
+                }
+                if (candidate.evidence.reviewOpen && candidate.status !== "classified") {
                     card.append(element("p", "classification-review-progress", `Periodo de revisión abierto: ${candidate.evidence.reviewPeriod}`));
                 }
                 if (candidate.evidence.topTags.length) {
@@ -369,7 +378,7 @@
                 const actions = element("div", "classification-candidate__actions");
                 const action = candidate.status === "classified" ? "paused" : "classified";
                 const eligibleForAction = action === "paused" ? candidate.evidence.reviewOpen : candidate.evidence.ready;
-                constants.VOTER_IDS.forEach((voterId) => {
+                if (eligibleForAction) constants.VOTER_IDS.forEach((voterId) => {
                     const button = element("button", "button button--secondary",
                         candidate.confirmedBy.includes(voterId) && review === action
                             ? `${voterId.toUpperCase()} · confirmado` : `${action === "paused" ? "Pausar" : "Confirmar"} ${voterId.toUpperCase()}`);
@@ -381,7 +390,7 @@
                         || (candidate.confirmedBy.includes(voterId) && review === action);
                     actions.append(button);
                 });
-                card.append(actions);
+                if (actions.childElementCount) card.append(actions);
                 fragment.append(card);
             });
             elements.classificationList.replaceChildren(fragment);
@@ -535,7 +544,7 @@
             });
             currentModel = createViewModel(getState(), { includeOpen, categoryId, gender });
             renderStanding(currentModel);
-            renderClassificationReview(currentModel);
+            renderClassificationReview();
             if (focus) elements.categoryTabs.find((tab) => tab.dataset.seasonCategory === categoryId)?.focus();
         }
 
@@ -543,10 +552,9 @@
             if (!constants.GENDERS.includes(nextGender)) return;
             gender = nextGender;
             elements.genderButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.seasonGender === gender)));
-            elements.classificationGenderButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.classificationGender === gender)));
             currentModel = createViewModel(getState(), { includeOpen, categoryId, gender });
             renderStanding(currentModel);
-            renderClassificationReview(currentModel);
+            renderClassificationReview();
         }
 
         function render() {
@@ -555,7 +563,7 @@
             const startedAt = performance.now();
             currentModel = createViewModel(getState(), { includeOpen, categoryId, gender });
             if (activeView === "classification") {
-                renderClassificationReview(currentModel);
+                renderClassificationReview();
             } else if (activeView === "rankings") {
                 renderMode(currentModel, {
                     mode: elements.rankingsMode,
@@ -563,7 +571,7 @@
                     liveStatus: elements.rankingsLiveStatus
                 });
                 renderStanding(currentModel);
-                renderClassificationReview(currentModel);
+                renderClassificationReview();
             } else {
                 renderMode(currentModel, {
                     mode: elements.seasonMode,
@@ -604,7 +612,11 @@
             button.addEventListener("click", () => selectGender(button.dataset.seasonGender));
         });
         elements.classificationCategoryTabs.forEach((tab) => tab.addEventListener("click", () => selectCategory(tab.dataset.classificationCategory)));
-        elements.classificationGenderButtons.forEach((button) => button.addEventListener("click", () => selectGender(button.dataset.classificationGender)));
+        elements.classificationGenderButtons.forEach((button) => button.addEventListener("click", () => {
+            classificationGender = button.dataset.classificationGender;
+            elements.classificationGenderButtons.forEach((option) => option.setAttribute("aria-pressed", String(option === button)));
+            renderClassificationReview();
+        }));
         function handleViewClick(event) {
             const participant = event.target.closest("button[data-season-participant-id]");
             if (participant) {

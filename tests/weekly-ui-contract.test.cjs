@@ -16,7 +16,7 @@ test("exposes Weekly navigation and explicit week creation without automatic ope
     assert.doesNotMatch(app, /openCurrentIsoWeek\(/);
     assert.match(view, /elements\.openWeek\.addEventListener\("click", openCurrentWeek\)/);
     assert.match(view, /elements\.newWeek\.addEventListener\("click", openNextWeek\)/);
-    assert.match(view, /weekly\.openNextIsoWeek/);
+    assert.match(view, /weekly\.openSeasonWeek/);
 });
 
 test("weekly voting controls communicate category, user, rating, removal and reopen accessibly", () => {

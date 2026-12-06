@@ -171,3 +171,32 @@ test("does not close an empty season", () => {
     const state = seasons.ensureCurrentSeason(data.createEmptyState(stamp), stamp).state;
     assert.throws(() => seasons.closeCurrentSeason(state), (error) => error.code === "EMPTY_SEASON");
 });
+
+test("closes a delivered week with its season and starts week one with restored participants", () => {
+    const end = "2026-12-05T12:00:00.000Z";
+    let state = seasons.ensureCurrentSeason(fixtureState(), end).state;
+    state.participants[0].archivedAt = end;
+    const opened = weekly.openCurrentIsoWeek(state, end, end);
+    state = seasons.assignWeekToCurrentSeason(opened.state, opened.week.id, end);
+    for (const voter of ["p1", "p2"]) state = weekly.sealBallot(state, opened.week.id, voter, end).state;
+    const rollover = seasons.closeCurrentSeason(state, end);
+    assert.equal(rollover.closedSeason.label, "TEMPORADA 2026");
+    assert.equal(rollover.currentSeason.label, "TEMPORADA 2027");
+    assert.equal(rollover.state.participants[0].archivedAt, null);
+    assert.equal(rollover.state.weeks.find((week) => week.id === opened.week.id).status, "CLOSED");
+    const first = weekly.openSeasonWeek(rollover.state, end);
+    const next = seasons.assignWeekToCurrentSeason(first.state, first.week.id, end);
+    assert.equal(weekly.seasonWeekLabel(next, first.week), "Semana 1 · TEMPORADA 2027");
+    assert.throws(() => weekly.reopenWeek(next, opened.week.id), { code: "ARCHIVED_WEEK" });
+});
+
+test("repairs archives carried into the new season while preserving later archives", () => {
+    const end = "2026-12-05T12:00:00.000Z";
+    const { state } = seasons.closeCurrentSeason(fixtureState(), end);
+    state.participants[0].archivedAt = "2026-12-04T12:00:00.000Z";
+    state.participants[1].archivedAt = "2026-12-06T12:00:00.000Z";
+    const repaired = seasons.ensureCurrentSeason(state, "2026-12-07T12:00:00.000Z");
+    assert.equal(repaired.state.participants[0].archivedAt, null);
+    assert.equal(repaired.state.participants[1].archivedAt, state.participants[1].archivedAt);
+    assert.equal(seasons.ensureCurrentSeason(repaired.state).changed, false);
+});

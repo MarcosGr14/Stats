@@ -64,6 +64,12 @@
         let showCatalog = false;
         let returnFocusElement = null;
 
+        const weekLabel = (week) => weekly.seasonWeekLabel(state(), week);
+        function votingWeeks() {
+            const current = seasons.currentSeason(state());
+            return state().weeks.filter((week) => week.status === "OPEN" || !current || current.weekIds.includes(week.id))
+                .sort((left, right) => right.startDate.localeCompare(left.startDate));
+        }
         function currentWeek() { return state().weeks.find((week) => week.id === selectedWeekId) || null; }
         function currentVoter() {
             return state().settings.voters.find((voter) => voter.id === activeUserId) || { id: activeUserId, name: activeUserId.toUpperCase() };
@@ -76,18 +82,18 @@
             return groupId ? state().groups.find((group) => group.id === groupId)?.name || "Grupo desconocido" : "Solista";
         }
         function ensureSelection() {
-            const weeks = [...state().weeks].sort((left, right) => right.id.localeCompare(left.id));
+            const weeks = votingWeeks();
             if (!selectedWeekId || !weeks.some((week) => week.id === selectedWeekId)) {
-                selectedWeekId = state().settings.activeWeekId || weeks[0]?.id || null;
+                selectedWeekId = weeks.find((week) => week.status === "OPEN")?.id || weeks[0]?.id || null;
             }
             if (!state().settings.voters.some((voter) => voter.id === activeUserId)) activeUserId = constants.VOTER_IDS[0];
         }
         function renderWeekSelect() {
-            const weeks = [...state().weeks].sort((left, right) => right.id.localeCompare(left.id));
+            const weeks = votingWeeks();
             const fragment = document.createDocumentFragment();
             if (weeks.length === 0) fragment.append(createElement("option", "", "Aún no hay semanas"));
             weeks.forEach((week) => {
-                const option = createElement("option", "", `${week.label} · ${week.status === "OPEN" ? "ABIERTA" : "CERRADA"}`);
+                const option = createElement("option", "", `${weekLabel(week)} · ${week.status === "OPEN" ? "ABIERTA" : "CERRADA"}`);
                 option.value = week.id;
                 option.selected = week.id === selectedWeekId;
                 fragment.append(option);
@@ -216,7 +222,7 @@
                     const existingNomination = weekly.nominationFor(state(), week.id, participant.id, elements.categoryFilter.value);
                     const nominatedByCurrent = existingNomination?.voterIds.includes(activeUserId) || false;
                     const nominationButton = createElement("button", nominatedByCurrent ? "button button--quiet" : "button button--secondary",
-                        nominatedByCurrent ? `Quitar nominación ${activeUserId.toUpperCase()}` : `Nominar en ${categoryLabel(elements.categoryFilter.value)}`);
+                        nominatedByCurrent ? `Quitar prenominación ${activeUserId.toUpperCase()}` : `Prenominar en ${categoryLabel(elements.categoryFilter.value)}`);
                     nominationButton.type = "button";
                     nominationButton.dataset.weeklyNominateParticipant = participant.id;
                     nominationButton.dataset.weeklyNominateCategory = elements.categoryFilter.value;
@@ -282,18 +288,22 @@
                 ? "Elige una categoría para ver su guía de evaluación."
                 : constants.CATEGORY_RUBRICS[elements.categoryFilter.value];
             elements.empty.hidden = Boolean(week); elements.workspace.hidden = !week;
-            elements.openWeek.disabled = !canWrite(); elements.newWeek.disabled = !canWrite();
+            const firstWeek = !seasons.currentSeason(state())?.weekIds.length && !week;
+            elements.openWeek.textContent = firstWeek ? "Abrir Semana 1" : "Abrir semana actual";
+            elements.openWeek.disabled = !canWrite();
+            elements.newWeek.hidden = firstWeek;
+            elements.newWeek.disabled = !canWrite() || week?.status === "OPEN";
             if (!week) {
                 elements.sealBallot.hidden = true;
                 elements.status.textContent = "Sin semana"; elements.status.dataset.state = "none";
                 elements.closeWeek.hidden = true; elements.reopenWeek.hidden = true; return;
             }
             elements.status.textContent = week.status === "OPEN" ? "ABIERTA" : "CERRADA"; elements.status.dataset.state = week.status.toLocaleLowerCase("en");
-            elements.periodTitle.textContent = `${week.label} · ${week.id}`;
+            elements.periodTitle.textContent = `${weekLabel(week)}`;
             elements.weekRange.textContent = `${weekly.formatWeekRange(week)} · lunes-domingo`;
             elements.closeWeek.hidden = week.status !== "OPEN";
             elements.closeWeek.disabled = !canWrite() || !constants.VOTER_IDS.every((id) => week.sealedVoterIds?.includes(id));
-            elements.reopenWeek.hidden = week.status !== "CLOSED"; elements.reopenWeek.disabled = !canWrite();
+            elements.reopenWeek.hidden = week.status !== "CLOSED" || state().seasons.some((item) => item.status === "CLOSED" && item.weekIds.includes(week.id)); elements.reopenWeek.disabled = !canWrite();
             elements.sealBallot.hidden = !voterCanEdit(week);
             elements.readonlyCopy.textContent = week.status === "OPEN" ? "ABIERTA · Puedes editar los votos" : "CERRADA · Resultados oficiales";
             renderUserSwitch(); renderProgress(week); renderLegacyWarning(week); renderCards(week);
@@ -380,7 +390,7 @@
             const availableCategories = weekly.categoriesForParticipant(state(), week.id, participant.id);
             editingCategoryId = availableCategories.includes(filteredCategory) ? filteredCategory : availableCategories[0];
             returnFocusElement = trigger || document.activeElement;
-            elements.voteKicker.textContent = `${week.label} · Votando como ${currentVoter().name} (${activeUserId.toUpperCase()})`;
+            elements.voteKicker.textContent = `${weekLabel(week)} · Votando como ${currentVoter().name} (${activeUserId.toUpperCase()})`;
             elements.voteTitle.textContent = `Evaluar a ${participant.name}`;
             elements.voteIdentity.textContent = `${groupName(participant.groupId)} · Guarda cada categoría por separado`;
             loadCategory(editingCategoryId); elements.voteDialog.showModal();
@@ -428,42 +438,45 @@
         function openCurrentWeek() {
             if (!canWrite()) return;
             try {
-                const result = weekly.openCurrentIsoWeek(state()); selectedWeekId = result.week.id;
+                const current = seasons.currentSeason(state());
+                const result = current && !current.weekIds.length
+                    ? weekly.openSeasonWeek(state()) : weekly.openCurrentIsoWeek(state());
+                selectedWeekId = result.week.id;
                 const nextState = seasons.assignWeekToCurrentSeason(result.state, result.week.id);
                 if (result.created || state().settings.activeWeekId !== result.week.id) commitState(nextState); else render();
-                notify(result.created ? `${result.week.label} abierta para votar.` : `${result.week.label} seleccionada.`);
+                notify(result.created ? `${weekLabel(result.week)} abierta para votar.` : `${weekLabel(result.week)} seleccionada.`);
             } catch (error) { notify(error.message, "error"); }
         }
         function openNextWeek() {
             if (!canWrite()) return;
             try {
-                const result = weekly.openNextIsoWeek(state()); selectedWeekId = result.week.id;
+                const result = weekly.openSeasonWeek(state()); selectedWeekId = result.week.id;
                 commitState(seasons.assignWeekToCurrentSeason(result.state, result.week.id));
-                notify(`${result.week.label} abierta para votar.`);
+                notify(`${weekLabel(result.week)} abierta para votar.`);
             } catch (error) { notify(error.message, "error"); }
         }
         function openCloseDialog() {
             const week = currentWeek(); if (!week || week.status !== "OPEN") return;
-            returnFocusElement = elements.closeWeek; elements.closeDialogTitle.textContent = `¿Cerrar ${week.label}?`;
+            returnFocusElement = elements.closeWeek; elements.closeDialogTitle.textContent = `¿Cerrar ${weekLabel(week)}?`;
             elements.closeDialogMessage.textContent = "La semana quedará en modo de consulta. Se conservarán todos los votos.";
             elements.closeDialog.showModal(); elements.cancelCloseWeek.focus();
         }
         function closeCloseDialog() { if (elements.closeDialog.open) elements.closeDialog.close(); if (returnFocusElement?.isConnected) returnFocusElement.focus(); returnFocusElement = null; }
         function confirmCloseWeek() {
             const week = currentWeek(); if (!week) return;
-            try { const result = weekly.closeWeek(state(), week.id); commitState(result.state); closeCloseDialog(); notify(`${week.label} cerrada. Los resultados ya son oficiales.`); }
+            try { const result = weekly.closeWeek(state(), week.id); commitState(result.state); closeCloseDialog(); notify(`${weekLabel(week)} cerrada. Los resultados ya son oficiales.`); }
             catch (error) { closeCloseDialog(); notify(error.message, "error"); }
         }
         function openReopenDialog() {
             const week = currentWeek(); if (!week || week.status !== "CLOSED") return;
-            returnFocusElement = elements.reopenWeek; elements.reopenDialogTitle.textContent = `¿Reabrir ${week.label}?`;
+            returnFocusElement = elements.reopenWeek; elements.reopenDialogTitle.textContent = `¿Reabrir ${weekLabel(week)}?`;
             elements.reopenDialogMessage.textContent = "Se quitarán las entregas de P1 y P2 para una nueva ronda de edición. El historial de votos se conservará.";
             elements.reopenDialog.showModal(); elements.cancelReopenWeek.focus();
         }
         function closeReopenDialog() { if (elements.reopenDialog.open) elements.reopenDialog.close(); if (returnFocusElement?.isConnected) returnFocusElement.focus(); returnFocusElement = null; }
         function confirmReopenWeek() {
             const week = currentWeek(); if (!week) return;
-            try { const result = weekly.reopenWeek(state(), week.id); commitState(result.state); closeReopenDialog(); notify(`${week.label} reabierta. Ya puedes editar los votos.`); }
+            try { const result = weekly.reopenWeek(state(), week.id); commitState(result.state); closeReopenDialog(); notify(`${weekLabel(week)} reabierta. Ya puedes editar los votos.`); }
             catch (error) { closeReopenDialog(); notify(error.message, "error"); }
         }
         function resetFilters() {

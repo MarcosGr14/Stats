@@ -106,11 +106,33 @@
     }
 
     function categoryCandidates(state, categoryId, gender = "all") {
-        return state.participants.filter((item) => item.archivedAt === null && (gender === "all" || item.gender === gender))
-            .map((item) => assessmentFor(state, item.id, categoryId))
-            .filter((item) => item.status === "classified"
-                ? item.evidence.reviewOpen
-                : item.evidence.weeksEvaluated > 0)
+        const season = currentSeason(state);
+        if (!season) return [];
+        const weekIds = new Set(season.weekIds);
+        const nominations = new Map();
+        for (const week of state.weeks) {
+            if (!weekIds.has(week.id)) continue;
+            for (const item of week.nominations || []) {
+                if (item.categoryId === categoryId) {
+                    nominations.set(item.participantId, (nominations.get(item.participantId) || 0) + 1);
+                }
+            }
+        }
+        const votedWeeks = new Map();
+        for (const vote of state.weeklyVotes) {
+            if (!weekIds.has(vote.weekId) || vote.categoryId !== categoryId || vote.legacyUncategorized) continue;
+            if (!votedWeeks.has(vote.participantId)) votedWeeks.set(vote.participantId, new Set());
+            votedWeeks.get(vote.participantId).add(vote.weekId);
+        }
+        return state.participants
+            .filter((item) => item.archivedAt === null && (gender === "all" || item.gender === gender))
+            .filter((item) => nominations.has(item.id) || votedWeeks.has(item.id) || item.categoryIds.includes(categoryId)
+                || season.categoryClassifications?.[keyFor(item.id, categoryId)])
+            .map((item) => ({
+                ...assessmentFor(state, item.id, categoryId),
+                nominatedWeeks: nominations.get(item.id) || 0,
+                weeksWithVotes: votedWeeks.get(item.id)?.size || 0
+            }))
             .sort((left, right) => Number(right.evidence.ready) - Number(left.evidence.ready)
                 || right.evidence.averagePoints - left.evidence.averagePoints
                 || left.participant.name.localeCompare(right.participant.name, "es", { sensitivity: "base" }));
@@ -143,8 +165,8 @@
         if (!["classified", "paused"].includes(action)) throw new ClassificationError("INVALID_ACTION", "La acción de clasificación no es válida.");
         const assessed = assessmentFor(state, participantId, categoryId);
         if (assessed.participant.archivedAt !== null) throw new ClassificationError("PARTICIPANT_ARCHIVED", "Restaura al participante antes de clasificarlo.");
-        if (action === "classified" && !assessed.evidence.ready) {
-            throw new ClassificationError("EVIDENCE_INCOMPLETE", "Aún no cumple los criterios de semanas y promedio.");
+        if (action === "classified" && !assessed.evidence.meetsEvidence) {
+            throw new ClassificationError("EVIDENCE_INCOMPLETE", "Aún faltan semanas completas, promedio mínimo o tipos de evidencia.");
         }
         if (!assessed.evidence.reviewOpen) throw new ClassificationError("REVIEW_CLOSED", "La revisión de clasificación abre al cierre de cada trimestre.");
         if (action === "paused" && assessed.status !== "classified") {

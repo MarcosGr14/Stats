@@ -85,7 +85,19 @@
             nextState.seasons.push(current);
             changed = true;
         }
-        const currentYear = seasonYear(nextState, current, timestamp);
+        const previous = nextState.seasons.filter((item) => item.status === "CLOSED")
+            .sort((left, right) => String(left.closedAt).localeCompare(String(right.closedAt))).at(-1);
+        const currentYear = Math.max(seasonYear(nextState, current, timestamp),
+            previous ? seasonYear(nextState, previous, timestamp) + 1 : 0);
+        if (previous) {
+            nextState.participants.forEach((participant) => {
+                if (participant.archivedAt && Date.parse(participant.archivedAt) <= Date.parse(current.createdAt)) {
+                    participant.archivedAt = null;
+                    participant.updatedAt = timestamp;
+                    changed = true;
+                }
+            });
+        }
         const currentLabel = `TEMPORADA ${currentYear}`;
         if (current.label !== currentLabel) {
             current.label = currentLabel;
@@ -119,6 +131,11 @@
             current.weekIds.push(...missing);
             current.weekIds = sortedWeekIds(nextState, current.weekIds);
             current.startWeekId = current.weekIds[0] || null;
+            Object.values(current.categoryClassifications).forEach((record) => {
+                if (record.status !== "classified") return;
+                const active = record.periods?.at(-1);
+                if (active) active.weekIds.push(...missing.filter((id) => !active.weekIds.includes(id)));
+            });
             current.updatedAt = timestamp;
             changed = true;
         }
@@ -156,24 +173,10 @@
         if (!ensured.state.weeks.some((week) => week.id === weekId)) {
             throw new SeasonError("WEEK_NOT_FOUND", "La semana no existe.");
         }
-        if (ensured.state.seasons.some((item) => item.weekIds.includes(weekId))) return ensured.state;
-        const nextState = cloneState(ensured.state);
-        const current = currentSeason(nextState);
-        current.weekIds.push(weekId);
-        current.weekIds = sortedWeekIds(nextState, current.weekIds);
-        current.startWeekId = current.weekIds[0];
-        Object.entries(current.categoryClassifications || {}).forEach(([key, record]) => {
-            if (record.status !== "classified" || record.requestedStatus === "paused") return;
-            const periods = record.periods || [];
-            const active = periods.at(-1);
-            if (!active) return;
-            if (!active.weekIds.includes(weekId)) active.weekIds.push(weekId);
-            record.periods = periods;
-            record.updatedAt = timestamp;
-        });
-        current.updatedAt = timestamp;
-        assertState(nextState);
-        return nextState;
+        if (!ensured.season.weekIds.includes(weekId)) {
+            throw new SeasonError("ARCHIVED_WEEK", "Esta semana pertenece a una temporada archivada.");
+        }
+        return ensured.state;
     }
 
     function periodOptionsForCurrent(state, includeOpen = false) {
@@ -306,10 +309,13 @@
     }
 
     function closeCurrentSeason(state, timestamp = new Date().toISOString()) {
-        const ensured = ensureCurrentSeason(state, timestamp);
+        let ensured = ensureCurrentSeason(state, timestamp);
         const openWeek = ensured.state.weeks.find((week) => week.status === "OPEN");
-        if (openWeek) {
+        if (openWeek && !constants.VOTER_IDS.every((id) => openWeek.sealedVoterIds?.includes(id))) {
             throw new SeasonError("OPEN_WEEK_EXISTS", "Cierra la semana abierta antes de cerrar la temporada.");
+        }
+        if (openWeek) {
+            ensured = ensureCurrentSeason(namespace.weekly.closeWeek(ensured.state, openWeek.id, timestamp).state, timestamp);
         }
         const current = currentSeason(ensured.state);
         if (!current || current.weekIds.length === 0) {
@@ -327,12 +333,13 @@
         });
         closing.startWeekId = closing.weekIds[0];
         closing.endWeekId = closing.weekIds.at(-1);
+        closing.resultsSnapshot = buildResultsSnapshot(nextState, closing.weekIds);
         closing.status = "CLOSED";
         closing.closedAt = timestamp;
-        closing.resultsSnapshot = buildResultsSnapshot(nextState, closing.weekIds);
         closing.updatedAt = timestamp;
         nextState.participants.forEach((participant) => {
             participant.categoryIds = [];
+            participant.archivedAt = null;
             participant.updatedAt = timestamp;
         });
         const nextNumber = nextSeasonNumber(nextState.seasons);

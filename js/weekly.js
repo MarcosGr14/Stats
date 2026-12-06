@@ -81,6 +81,20 @@
         // Weekly evaluation is open to discovery; classification is a separate season process.
     }
 
+    function seasonWeekLabel(state, week) {
+        const season = state.seasons?.find((item) => item.weekIds.includes(week.id));
+        return season ? `Semana ${season.weekIds.indexOf(week.id) + 1} · ${season.label}` : week.label;
+    }
+
+    function openSeasonWeek(state, timestamp = new Date().toISOString()) {
+        const current = state.seasons?.find((item) => item.status === "OPEN");
+        if (!current || current.weekIds.length) return openNextIsoWeek(state, timestamp);
+        const today = isoWeekForDate(timestamp);
+        const latest = [...state.weeks].sort((left, right) => left.startDate.localeCompare(right.startDate)).at(-1);
+        if (latest && latest.startDate >= today.startDate) return openNextIsoWeek(state, timestamp);
+        return openCurrentIsoWeek(state, timestamp, timestamp);
+    }
+
     function openCurrentIsoWeek(state, value = new Date(), timestamp = new Date().toISOString()) {
         assertState(state);
         const descriptor = isoWeekForDate(value);
@@ -158,6 +172,9 @@
     function reopenWeek(state, weekId, timestamp = new Date().toISOString()) {
         assertState(state);
         const current = findWeek(state, weekId);
+        if (state.seasons?.some((season) => season.status === "CLOSED" && season.weekIds.includes(weekId))) {
+            throw new WeeklyError("ARCHIVED_WEEK", "Las semanas de una temporada archivada son de consulta.");
+        }
         if (current.status !== "CLOSED") throw new WeeklyError("WEEK_OPEN", "Solo puedes reabrir una semana cerrada.");
         const otherOpenWeek = state.weeks.find((week) => week.status === "OPEN" && week.id !== weekId);
         if (otherOpenWeek) {
@@ -492,7 +509,7 @@
 
     namespace.weekly = Object.freeze({
         WeeklyError, PANAMA_TIME_ZONE, isoWeekForDate, formatWeekRange,
-        openCurrentIsoWeek, openNextIsoWeek, closeWeek, reopenWeek,
+        seasonWeekLabel, openSeasonWeek, openCurrentIsoWeek, openNextIsoWeek, closeWeek, reopenWeek,
         findVote, findLegacyVote, upsertVote, removeVote, sealBallot, assignLegacyVoteCategory,
         ratingScore, standoutCountForUser, deriveMetricsFromVotes, deriveCategoryWeeklyMetrics,
         compareWeeklyMetrics, sameRankMetrics, deriveWeeklyRanking, updateTieBreakPriority, createWeeklyPointsProvider,

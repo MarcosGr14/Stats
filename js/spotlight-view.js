@@ -23,6 +23,7 @@
         const viewParticipant = options.viewParticipant;
         let selectedWeekId = "";
         let selectedSeasonId = "";
+        let previousCurrentSeasonId = null;
         let selectedCategoryId = constants.CATEGORIES[0].id;
         let selectedGender = "female";
         let imageUrls = [];
@@ -154,7 +155,10 @@
             const seasons = [...(state.seasons || [])].sort((left, right) => (
                 right.label.localeCompare(left.label, "es", { numeric: true })
             ));
-            if (!selectedSeasonId) selectedSeasonId = state.settings.currentSeasonId || "all-time";
+            if (!selectedSeasonId || selectedSeasonId === previousCurrentSeasonId) {
+                selectedSeasonId = state.settings.currentSeasonId || "all-time";
+            }
+            previousCurrentSeasonId = state.settings.currentSeasonId;
             if (selectedSeasonId !== "all-time" && !seasons.some((item) => item.id === selectedSeasonId)) {
                 selectedSeasonId = state.settings.currentSeasonId || "all-time";
             }
@@ -188,7 +192,7 @@
                 fragment.append(empty);
             } else {
                 weeks.forEach((week) => {
-                    const option = element("option", "", `${week.label} · ${week.status === "OPEN" ? "ABIERTA" : "CERRADA"}`);
+                    const option = element("option", "", `${weekly.seasonWeekLabel(state, week)} · ${week.status === "OPEN" ? "ABIERTA" : "CERRADA"}`);
                     option.value = week.id;
                     fragment.append(option);
                 });
@@ -295,7 +299,7 @@
                 : "Vista provisional: cambia inmediatamente cuando se editan votos de la semana abierta.";
             elements.resultKicker.textContent = isOfficial ? "Ranking semanal oficial" : "Ranking en vivo · Provisional";
             elements.resultTitle.textContent = `${categoryLabel(selectedCategoryId)} ${genderAdjective(selectedGender)}`;
-            elements.weekRange.textContent = `${result.week.label} · ${weekly.formatWeekRange(result.week)} · America/Panama`;
+            elements.weekRange.textContent = `${weekly.seasonWeekLabel(getState(), result.week)} · ${weekly.formatWeekRange(result.week)} · America/Panama`;
             elements.winnerCopy.textContent = result.winners.length === 0
                 ? "Aún no hay ganador"
                 : result.winners.length > 1

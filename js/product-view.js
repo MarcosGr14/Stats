@@ -36,6 +36,7 @@
             openCloseSeason: byId("open-close-season"),
             closeSeasonDialog: byId("close-season-dialog"),
             closeSeasonDialogMessage: byId("close-season-dialog-message"),
+            closeSeasonVoting: byId("close-season-voting"),
             cancelCloseSeason: byId("cancel-close-season"),
             confirmCloseSeason: byId("confirm-close-season"),
             hall: byId("hall-of-fame"),
@@ -49,7 +50,7 @@
             const first = state.weeks.find((week) => week.id === seasonRecord.startWeekId);
             const lastId = seasonRecord.endWeekId || seasonRecord.weekIds.at(-1);
             const last = state.weeks.find((week) => week.id === lastId);
-            return `${first?.label || seasonRecord.startWeekId} – ${last?.label || lastId}`;
+            return first && last ? `Semana 1 – Semana ${seasonRecord.weekIds.length}` : "Sin semanas";
         }
 
         function highlightCard(item) {
@@ -219,13 +220,14 @@
         function openCloseSeasonDialog() {
             const current = seasons.currentSeason(getState());
             const openWeek = getState().weeks.find((week) => week.status === "OPEN");
-            elements.confirmCloseSeason.disabled = Boolean(openWeek);
-            elements.confirmCloseSeason.textContent = openWeek ? "Primero cierra la semana" : "Guardar y empezar la siguiente";
-            elements.closeSeasonDialogMessage.textContent = openWeek
-                ? `La semana ${openWeek.label} sigue abierta. Ciérrenla primero para guardar completos sus resultados y luego archivar la temporada.`
-                : current
-                    ? `Se guardará el ranking de ${current.label} en el Hall of Fame. Después empezará ${seasons.nextSeasonLabel(getState())} sin semanas ni categorías clasificadas; el historial anterior seguirá disponible.`
-                : "Se guardará el ranking en el Hall of Fame y se abrirá la temporada siguiente sin categorías clasificadas.";
+            const pending = openWeek && constants.VOTER_IDS.filter((id) => !openWeek.sealedVoterIds?.includes(id));
+            const blocked = Boolean(pending?.length);
+            elements.confirmCloseSeason.disabled = blocked;
+            elements.closeSeasonVoting.hidden = !blocked;
+            elements.confirmCloseSeason.textContent = blocked ? "Faltan evaluaciones" : "Guardar y empezar la siguiente";
+            elements.closeSeasonDialogMessage.textContent = blocked
+                ? `Para cerrar la semana abierta, falta que ${pending.map((id) => id.toUpperCase()).join(" y ")} entregue su evaluación. Ve a Votación y usa «Entregar evaluación».`
+                : `${openWeek ? "Se cerrará la semana con las dos evaluaciones entregadas. " : ""}Se guardará el ranking de ${current.label} en el Hall of Fame. ${seasons.nextSeasonLabel(getState())} empezará con todos los participantes activos, sin categorías clasificadas y lista para abrir la Semana 1.`;
             elements.closeSeasonDialog.showModal();
             elements.cancelCloseSeason.focus();
         }
@@ -255,6 +257,7 @@
             });
         });
         elements.openCloseSeason.addEventListener("click", openCloseSeasonDialog);
+        elements.closeSeasonVoting.addEventListener("click", closeCloseSeasonDialog);
         elements.cancelCloseSeason.addEventListener("click", closeCloseSeasonDialog);
         elements.confirmCloseSeason.addEventListener("click", confirmCloseSeason);
         elements.closeSeasonDialog.addEventListener("cancel", (event) => { event.preventDefault(); closeCloseSeasonDialog(); });
