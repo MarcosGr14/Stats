@@ -352,9 +352,25 @@
                                 : !candidate.weeksWithVotes && candidate.nominatedWeeks ? "Prenominación semanal" : "En observación";
                 heading.append(identity, element("span", `classification-state classification-state--${candidate.status}`, statusText));
                 card.append(heading);
-                const evidence = element("p", "classification-candidate__evidence",
-                    `${candidate.evidence.weeksEvaluated}/${candidate.evidence.minimumWeeks} semanas · ${candidate.evidence.evidenceTypes.length}/${candidate.evidence.minimumEvidenceTypes} tipos de evidencia · promedio ${decimal(candidate.evidence.averagePoints, 1)}/6 · mínimo ${decimal(candidate.evidence.minimumAveragePoints, 1)}`);
-                card.append(evidence);
+                const evidence = candidate.evidence;
+                const average = evidence.weeksEvaluated ? `${decimal(evidence.averagePoints, 1)}/6` : "Sin promedio";
+                const criteria = [
+                    ["Semanas cerradas con P1 y P2", `${evidence.weeksEvaluated} de ${evidence.minimumWeeks}`,
+                        evidence.weeksEvaluated >= evidence.minimumWeeks],
+                    ["Promedio semanal", `${average} · mínimo ${decimal(evidence.minimumAveragePoints, 1)}`,
+                        evidence.weeksEvaluated > 0 && evidence.averagePoints >= evidence.minimumAveragePoints],
+                    ["Tipos de evidencia", `${evidence.evidenceTypes.length} de ${evidence.minimumEvidenceTypes}`,
+                        evidence.evidenceTypes.length >= evidence.minimumEvidenceTypes]
+                ];
+                const checklist = element("ul", "classification-checklist");
+                for (const [label, value, complete] of criteria) {
+                    const row = element("li", "classification-checklist__row");
+                    row.dataset.complete = String(complete);
+                    row.append(element("span", "", label), element("strong", "", value),
+                        element("span", "classification-checklist__state", complete ? "Cumplido" : "Pendiente"));
+                    checklist.append(row);
+                }
+                card.append(checklist);
                 if (candidate.nominatedWeeks) {
                     card.append(element("p", "classification-review-progress", `Veces en la lista semanal: ${candidate.nominatedWeeks}`));
                 }

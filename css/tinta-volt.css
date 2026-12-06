@@ -366,10 +366,22 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 1
 .classification-candidate { display: grid; align-content: start; gap: 0.7rem; min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
 .classification-candidate__heading strong { display: block; color: var(--text); font-weight: 700; }
 .classification-candidate__heading > div > span,
-.classification-candidate__evidence,
 .classification-review-progress { color: var(--text-muted); font-size: 0.875rem; }
-.classification-candidate__evidence,
 .classification-review-progress { margin: 0; }
+.classification-checklist { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.classification-checklist__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.15rem 0.75rem;
+    align-items: baseline;
+    padding: 0.55rem 0;
+    border-top: 1px solid var(--line);
+    font-size: 0.875rem;
+}
+.classification-checklist__row strong { grid-column: 1; grid-row: 2; }
+.classification-checklist__state { grid-column: 2; grid-row: 1 / 3; align-self: center; color: var(--text-muted); font-size: 0.75rem; }
+.classification-checklist__row[data-complete="true"] .classification-checklist__state { color: var(--text); }
+
 .classification-state { flex: 0 0 auto; padding: 0.3rem 0.55rem; border-radius: var(--radius-pill); background: var(--surface-3); color: var(--text-muted); font-size: 0.75rem; font-weight: 700; }
 .classification-state--ready { background: color-mix(in srgb, var(--volt) 18%, var(--surface-1)); color: var(--text); }
 .classification-state--classified { background: color-mix(in srgb, var(--success) 18%, var(--surface-1)); color: var(--text); }
