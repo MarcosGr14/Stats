@@ -36,11 +36,10 @@ test("has an attributed WebP portrait for every catalog participant", () => {
     const sources = JSON.parse(fs.readFileSync(path.join(assetsDir, "sources.json"), "utf8"));
     const sourceByFile = new Map(sources.photos.map((photo) => [photo.file, photo]));
 
-    assert.equal(sources.photos.length, 242);
-    assert.equal(participantCatalog.entries.filter((entry) => !participantCatalog.catalogPhotoUrl(entry)).length, 32);
+    assert.equal(sources.photos.length, 274);
+    assert.equal(participantCatalog.entries.filter((entry) => !participantCatalog.catalogPhotoUrl(entry)).length, 0);
     participantCatalog.entries.forEach((entry) => {
         const photoUrl = participantCatalog.catalogPhotoUrl(entry);
-        if (!photoUrl) return;
         const file = path.basename(photoUrl);
         assert.equal(photoUrl.startsWith("assets/participants/"), true);
         assert.equal(fs.existsSync(path.join(assetsDir, file)), true, `${entry.name} has a portrait file`);

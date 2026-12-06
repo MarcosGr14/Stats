@@ -63,15 +63,6 @@
         nct127: ["NCT127"],
         tomorrowxtogethertxt: ["TXT", "Tomorrow X Together"]
     });
-    const ENTRIES_WITHOUT_PORTRAIT = new Set([
-        ...["Annie", "Bailey", "Youngseo"].map((name) => `alldayproject|${comparable(name)}`),
-        ...["Ruka", "Pharita", "Asa", "Ahyeon", "Rami", "Rora", "Chiquita"].map((name) => `babymonster|${comparable(name)}`),
-        ...["Mako", "Rio", "Maya", "Riku", "Ayaka", "Mayuka", "Rima", "Miihi", "Nina"].map((name) => `niziu|${comparable(name)}`),
-        ...["Shinyu", "Dohoon", "Youngjae", "Hanjin", "Jihoon", "Kyungmin"].map((name) => `tws|${comparable(name)}`),
-        ...["J.Seph", "BM", "Somin", "Jiwoo"].map((name) => `kard|${comparable(name)}`),
-        ...["GRAY", "Jay Park", "Lee Hi"].map((name) => `solo|${comparable(name)}`)
-    ]);
-
     function comparable(value) {
         return String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
             .toLocaleLowerCase("en").replace(/[^a-z0-9]/g, "");
@@ -83,7 +74,6 @@
             .toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     }
     function catalogPhotoUrl(entry) {
-        if (ENTRIES_WITHOUT_PORTRAIT.has(`${entry.group ? comparable(entry.group) : "solo"}|${comparable(entry.name)}`)) return null;
         const groupAliases = { "&TEAM": "and-team", "i-dle": "idle", "NCT 127": "nct-127", "TOMORROW X TOGETHER (TXT)": "txt" };
         const group = entry.group ? (groupAliases[entry.group] || photoSlug(entry.group)) : "solista";
         return `assets/participants/${group}-${photoSlug(entry.name)}.webp`;

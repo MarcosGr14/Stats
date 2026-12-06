@@ -9,7 +9,7 @@ La aplicación reúne en un solo lugar a los participantes, sus nominaciones por
 ## Funciones del producto
 
 - Catálogo Fan Choice con 274 idols: integrantes de 43 grupos y subunidades, Hearts2Hearts y 10 solistas, organizados por género y grupo.
-- Retratos WebP con fuente registrada para los perfiles que tienen imagen disponible; los demás muestran su avatar de respaldo.
+- Retratos WebP con fuente registrada para los 274 perfiles del catálogo.
 - Temas claro y oscuro, con opción automática según el dispositivo.
 - Identidad visual Stats aplicada al encabezado, favicon e iconos de instalación.
 - Aplicación PWA instalable en móvil y escritorio, con interfaz y recursos estáticos disponibles tras la primera carga, incluso sin conexión.
